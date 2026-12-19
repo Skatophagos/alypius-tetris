@@ -91,8 +91,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 .minis canvas{display:block;margin:0 auto;width:48px;height:48px}
 .minis figcaption{font:600 9px/1.4 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
 .read{flex:1;min-height:0;overflow:hidden;border-top:2px solid var(--ink);padding-top:6px}
-.read .code{font:500 21px/1.1 var(--mono);overflow-wrap:anywhere}
-.read .ops{font:13px/1.25 var(--gr);color:var(--dim);min-height:16px;margin:2px 0 5px;overflow-wrap:anywhere}
+.read .name{font:20px/1.16 var(--gr);overflow-wrap:anywhere;min-height:23px}
+.read .code{font:500 11.5px/1.3 var(--mono);color:var(--dim);margin:3px 0 5px;min-height:15px;overflow-wrap:anywhere}
 .read .what{font-size:12px;line-height:1.25;color:var(--dim);margin:-3px 0 6px}
 .read .what:empty{display:none}
 .read ul{list-style:none;margin:0;padding:0;display:grid;gap:5px}
@@ -126,8 +126,8 @@ button{font:inherit;color:inherit;cursor:pointer}
       <figure><canvas id="cHold" width="96" height="96"></canvas><figcaption>Hold</figcaption></figure>
     </div>
     <section class="read" aria-label="The form in play">
-      <div class="code" id="rCode">–</div>
-      <div class="ops" id="rOps" lang="grc"></div>
+      <div class="name" id="rName" lang="grc">–</div>
+      <div class="code" id="rCode"></div>
       <div class="what" id="rWhat"></div>
       <ul id="rSigns"></ul>
     </section>
@@ -154,7 +154,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 .pad button[aria-pressed="true"]{background:var(--ink);color:var(--chart)} .pad button[aria-pressed="true"] .l,.pad button[aria-pressed="true"] kbd{color:var(--chart)}
 .pad button:disabled{opacity:.35;cursor:default}
 @media (hover:hover) and (min-width:700px){.pad kbd{display:block}}
-@media (max-height:560px){.pad button{height:40px} .read .code{font-size:17px}}
+@media (max-height:560px){.pad button{height:40px} .read .name{font-size:16px}}
+@media (max-width:560px){.read .name{font-size:15.5px}}
 </style>
 <nav class="pad" aria-label="Keys">
   <div class="grp change">
@@ -336,7 +337,8 @@ button{font:inherit;color:inherit;cursor:pointer}
     <h3>Keys</h3>
     <p>The changes are under the left hand (A S D F, Z X C V), the moves under the right (the arrows, Enter to drop), and the space bar between them sets the letter aside. The keys are listed, and can be changed, under Settings (≡), where the names of the changes can also be set to Greek. On a touch screen, drag across the chart to move the piece and tap the chart to turn it.</p>
     <h3>The code</h3>
-    <p>The column beside the chart writes the form in play as the workbench does: 2 or ½, the letter, the side of a half, ^ for a missing stroke, # for square, _ for the line below, then the number of quarter turns anticlockwise, m for the mirror image, - for the stroke and ′ for the octave mark. The letter after ^ counts the strokes of the block drawing on this page; it is not the Forge’s lettering.</p>
+    <p>The column beside the chart names the form in play in Alypius’ words. Where the form is one of his own signs, it has the name his tables give that sign. Otherwise the name is built by the rules of the workbench’s Sign forge, from the word he has for that turn of that letter: a star marks a word the workbench had to coin, and a half-letter he does not have is written with a hyphen (<span class="gr" lang="grc">ἡμι-χῖ</span>). The name says how the piece was made. The signs listed under it are those whose figure it has reached, and their names can be those of another letter. The forge names its drawings and this page its squares, so some half-letters, whose two sides or turns fall together here, have a shorter name than the forge gives them.</p>
+    <p>Beneath the name, small and grey, stands the workbench’s shape code for the same form, a modern shorthand: 2 or ½, the letter, the side of a half, ^ for a missing stroke, # for square, _ for the line below, then the number of quarter turns anticlockwise, m for the mirror image, - for the stroke and ′ for the octave mark. The letter after ^ counts the strokes of the block drawing on this page; it is not the Forge’s lettering.</p>
     <h3>Genus</h3>
     <p>The first sign of a triplet of Alypius sounds its note; the second and the third lie above it by the steps of the genus chosen in the settings. In the enharmonic, which is how the page begins, that is a quarter-tone and a semitone. In the chromatic and the diatonic the second sign is a semitone above the first, as in every table of the workbench. The third sign is a tone above the first when a chromatic pyknon stands on its own triplet (45 places in the workbench’s tables), and the page sounds it so in the chromatic. When the pyknon begins on the third sign of the triplet below, or the sign is a standing note, it keeps its own place, a semitone above the first (78 places); the page cannot tell these uses apart. The stroke marks the chromatic third sign in the Lydian tables, and a sign with the stroke sounds a tone above the first in any genus. The page follows no key: in the keys whose pyknon begins on a third sign, the enharmonic tables give the signs above it lower sounds than their place.</p>
     <h3>Transcription and sounding pitch</h3>
@@ -540,12 +542,60 @@ function signTable(signs){                               // canonical figure →
   return {T,lost};
 }
 function codeOf(st,k,m){ return (st.mult||'')+st.b+(st.mult==='½'&&st.side?st.side:'')+(st.ell?(st.ell==='^'?'^':'^'+st.ell):'')+(st.sq&&HAS_SQ(st.b)?'#':'')+(st.line?'_':'')+k+(m?'m':'')+(st.stroke?'-':'')+(st.prime?'′':''); }
+/* ---------- the name of a form in Alypius' words ----------
+   The rules and the words are those of the Sign forge of the Greek Notation Workbench (its fgNames and fgNamesBest), read from the workbench on 19 December 2026:
+   which word Alypius has for which turn of which letter, counted from his own signs, and a star on every word the workbench had to coin.
+   The forge works on its drawings and this page on its squares; scripts/forge3.js asks the forge for every form it can read and compares. */
+const FGN={
+ L:{'α':'ἄλφα','β':'βῆτα','γ':'γάμμα','δ':'δέλτα','ε':'ει','ζ':'ζῆτα','η':'ἦτα','θ':'θῆτα','ι':'ἰῶτα','κ':'κάππα','λ':'λάμβδα','μ':'μῦ','ν':'νῦ','ξ':'ξῖ','ο':'ου','π':'πῖ','ρ':'ῥῶ','σ':'σίγμα','τ':'ταῦ','υ':'υ','φ':'φῖ','χ':'χῖ','ψ':'ψῖ','ω':'ω'},
+ HEMI:{'α':'ἡμίαλφα','δ':'ἡμίδελτα','μ':'ἡμίμυ','φ':'ἡμίφι','θ':'ἡμιθῆτα'},                       // the half-letters Alypius has; any other is ἡμι- and the letter
+ SIDE:{'(':'ἀριστερόν',')':'δεξιόν','⊓':'ἀνώτερον*','⊔':'κατώτερον*'},
+ OR:{'πλα':'πλάγιον','ανε':'ἀνεστραμμένον','υπτ':'ὕπτιον','κτν':'κάτω νεῦον','ανν':'ἄνω νεῦον','δις':'δὶς ἀνεστραμμένον*','θατ':'ἐπὶ θάτερα*'},
+ GRAVE:{'ἐλλειπές':'ἐλλειπὲς','ἀριστερόν':'ἀριστερὸν','δεξιόν':'δεξιὸν'},
+ FAM:{'½φ':'πλα','τ':'πλα','2ξ':'ανε','κ':'ανε','ι':'πλα','φ':'πλα','2σ':'ανε','η':'υπτ','ε':'υπτ','γ':'ανε','½μ':'υπτ','2γ':'ανε','σ':'ανε','½δ':'υπτ','λ':'πλα','π':'πλα'},          // his word for the quarter turn
+ K2:{'ρ':['ανε',1,1],'π':['ανε',0,0],'μ':['ανε',0,0],'λ':['ανε',0,0],'δ':['ανε',0,0],'α':['ανε',0,0],'ω':['υπτ',0,0],'ψ':['κτν',0,0],'υ':['κτν',0,0],'τ':['ανε',0,0],'2π':['ανε',0,0],'½α':['κτν',1,1]},   // his word for the letter upside down: the word, whether his sign is also mirrored, whether it has no symmetry
+ QK:{'½θ':{1:'ανν',3:'κτν'}}, OPENUP:'υψ', DEF:{'δ':'','φ':')'}                                       // the side plain ἡμι- draws: the left, but the right of φ, and ἡμίδελτα is no side of Δ
+};
+const formId=st=>st.mult+st.b+(st.sq&&HAS_SQ(st.b)?'#':'')+(st.ell?'^':'')+(st.line?'_':'');
+function oriKey(st,k,m){ const C=cellsOf(st); return C.length?figKey(turn(C,k,m).cells)+(st.line?'|'+lineDir(k,m):''):''; }
+const ORBIT=new Map();
+function asym(st){ const id=formId(st)+st.side+st.ell; if(!ORBIT.has(id)){ const all=new Set(); for(let k=0;k<4;k++) for(const m of [0,1]) all.add(oriKey(st,k,m)); ORBIT.set(id,all.size); } return ORBIT.get(id)===8; }
+const fgJoin=W=>W.map((w,i)=>{ const b=w.replace('*',''); return i<W.length-1&&FGN.GRAVE[b]?FGN.GRAVE[b]+(w.endsWith('*')?'*':''):w; });
+function fgWords(q){ const b=q.b, W=[q.mult==='2'&&b==='γ'?'δίγαμμα':q.mult==='½'?(FGN.HEMI[b]||'ἡμι-'+FGN.L[b]):FGN.L[b]];
+  if(q.mult==='2'&&b!=='γ') W.push('διπλοῦν');
+  if(q.line) W.push('κάτω γραμμὴν ἔχον');
+  if(q.ell) W.push('ἐλλειπές'); if(q.sq&&HAS_SQ(b)) W.push('τετράγωνον');
+  if(q.side) W.push(FGN.SIDE[q.side]);
+  const key=q.mult+b, fam=FGN.FAM[key]||(q.mult&&FGN.FAM[b])||'πλα', e2=FGN.K2[key]||FGN.K2[b], qk=FGN.QK[key];
+  const k=FGN.OPENUP.includes(b)&&q.k%2===1?4-q.k:q.k; let mir=q.m?1:0, ow=[];                       // a letter that opens upward lies the other way
+  if(qk&&k%2===1) ow=[qk[k]];
+  else if(k===1) ow=[fam];
+  else if(k===2){ if(e2){ ow=[e2[0]]; mir^=e2[2]?e2[1]:(asym(q)?1:0); } else if(fam==='ανε') ow=['δις']; else { ow=['ανε']; if(asym(q)) mir^=1; } }
+  else if(k===3) ow=e2&&e2[0]==='κτν'?['πλα','θατ']:['κτν'];
+  ow.forEach(w=>W.push(FGN.OR[w])); if(mir) W.push('ἀπεστραμμένον');
+  return W; }
+/* among the ways of writing the same figure of the same letter, the name with the fewest coined words, then the fewest words */
+function nameBest(st,k,m){ const c0=oriKey(st,k,m); let best=null;
+  const geo=side=>({...st,side:side===''&&st.side?(st.b in FGN.DEF?FGN.DEF[st.b]:'('):side});
+  const named=st.b==='α'||st.b==='μ';                                                  // ἡμίαλφα and ἡμίμυ always say their side in Alypius, and so in the forge
+  for(const side of (st.mult==='½'&&st.side?[...(named?[]:['']),'(',')','⊓','⊔']:[st.side||''])) for(let kk=0;kk<4;kk++) for(const mm of [0,1]){ const g=geo(side); let key=''; try{ key=oriKey(g,kk,mm); }catch(e){}
+    if(!key||key!==c0) continue; const W=fgJoin(fgWords({...g,side,k:kk,m:mm})), txt=W.join(' ');
+    const sc=(txt.match(/\*/g)||[]).length*10+txt.split(' ').length+(kk===2?.6:kk===3?.4:0)+(mm?.3:0)+(side===')'?.2:0); if(!best||sc<best.sc) best={txt,sc}; }
+  return best?best.txt:fgJoin(fgWords({...st,k,m})).join(' '); }
+/* where the form is one of Alypius' own signs, the name his tables give it */
+function exactNames(signs){ const M=new Map();
+  signs.forEach(s=>{ if(s.s==='A'||s.o||!s.gr) return; const p=parseCode(s.c); if(!p||p.slash) return; const st={...p.st,line:!!p.line}; let key=''; try{ key=oriKey(st,p.k,p.m); }catch(e){} if(!key) return;
+    const id=formId(st)+'|'+key; if(!M.has(id)) M.set(id,s.gr); });
+  return M; }
+function nameOf(st,k,m,exact){ const own=exact&&exact.get(formId(st)+'|'+oriKey(st,k,m)), W=(own||nameBest(st,k,m)).split(' ');
+  if(st.stroke) W.push('γραμμὴν','ἔχον'); if(st.prime) W.push('ἐπὶ','τὴν','ὀξύτητα');
+  return {gr:fgJoin(W).join(' '),own:!!own}; }
 </script>
 <script>
 /* ===== the game ===== */
 (()=>{
 const $=id=>document.getElementById(id);
-const SIGNS=JSON.parse($('signs').textContent), TABLE=signTable(SIGNS).T; knownFigures(new Set(TABLE.keys()));
+const SIGNS=JSON.parse($('signs').textContent), TABLE=signTable(SIGNS).T; knownFigures(new Set(TABLE.keys())); const EXACT=exactNames(SIGNS);
 const COLS_OK=[10,12,14,16,18], ROWS_OK=[22,26,30,34], REST_OK=[0,1000,1500,2000], LOCK_MS=520, MAX_RESETS=14, KICKS=[[0,0],[-1,0],[1,0],[-2,0],[2,0],[0,-1],[-1,-1],[1,-1],[0,-2],[0,-3]];
 let COLS=14, ROWS=30;
 const BASE=b=>({b,sq:false,mult:'',side:'',ell:'',k:0,m:0,line:false,stroke:false,prime:false});
@@ -704,11 +754,9 @@ function end(){ G.over=true; resting=null; if(G.score>best){ best=G.score; store
 function again(){ clearing=null; resting=null; G=fresh(); G.started=true; fit(); veil(); next(); }
 
 /* ---------- reading column ---------- */
-const SIDEW={'':'','(':' ἀριστερόν',')':' δεξιόν','⊓':' ἀνώτερον*','⊔':' κατώτερον*'};       // upper and lower are the workbench's coined words, hence the star
-const OPW=q=>[q.mult==='½'?'ἡμι-'+SIDEW[q.side]:'',q.mult==='2'?(q.b==='γ'?'δίγαμμα':'διπλοῦν'):'',q.sq&&HAS_SQ(q.b)?'τετράγωνον':'',q.ell?'ἐλλειπές':'',q.m?'ἀπεστραμμένον':'',q.line?'κάτω γραμμὴν ἔχον':'',q.stroke?'γραμμὴν ἔχον':'',q.prime?'ἐπὶ τὴν ὀξύτητα':''].filter(Boolean).join(' · ');
 function esc(s){ return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 function announce(spawned,late){ const p=G.cur; if(!p) return;
-  $('rCode').textContent=codeOf(p,p.k,p.m); $('rOps').textContent=OPW(p); $('rWhat').textContent=whatOf(p).join(' · ');
+  $('rName').textContent=nameOf(p,p.k,p.m,EXACT).gr; $('rCode').textContent=codeOf(p,p.k,p.m); $('rWhat').textContent=whatOf(p).join(' · ');       // the form in Alypius' words; beneath it the workbench's shape code
   const none=p.rest?'<span lang="grc" class="gr">λεῖμμα</span>the rest: silence':p.stroke&&(TABLE.get(p.fig)||[]).length?'No sign has this figure with a stroke.':p.prime&&(TABLE.get(p.fig)||[]).length?'No sign has this figure with the octave mark.':'No sign has this figure.';
   const alt=p.signs.length||p.rest?[]:turnedSigns(p), hint=alt.length?` Turned or mirrored it is ${alt.slice(0,4).join(', ')}${alt.length>4?' …':''}.`:'';
   const on=new Set(heard(p.signs).map(s=>s.k)), off=s=>on.has(s.k)?'':' off';

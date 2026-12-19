@@ -45,6 +45,10 @@ The changes are under the left hand, the moves under the right, and the space ba
 
 A note name in this game is a transcription, not a pitch, and the two have separate settings. The page begins with the Hypolydian mese at 180 Hz: Hagel (2009: 71) estimates it at about f or f♯ below middle c, which is 175 to 185 Hz at a′ = 440 Hz. The other signs follow in equal-tempered semitones and quarter-tones. The column beside the chart gives both for each sign, the frequency and then the written name.
 
+## The name of a piece
+
+The column beside the chart names the piece in play in Alypius’ words, for example ει τετράγωνον ὕπτιον. Where the form is one of his own signs, it has the name his tables give it; otherwise the name follows the rules of the workbench’s Sign forge, with a star on every word the workbench had to coin. The small grey line under the name is the workbench’s shape code for the same form, a modern shorthand.
+
 The help page (?) of the game says more about each of these.
 
 Version of 19 December 2026.
