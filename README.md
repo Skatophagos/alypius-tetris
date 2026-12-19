@@ -31,15 +31,20 @@ The changes are under the left hand, the moves under the right, and the space ba
 - Which notation sounds when one figure is a sign in more than one.
 - For Aristides’ diagram, where one figure stands at several numerals: the upper row, the lower row, or all.
 - Genus: enharmonic, chromatic or diatonic, for the second and third sign of each triplet.
-- Pitch: Hypolydian natural (Ϲ = a, the usual transcription) or Lydian natural, a fourth lower.
+- Transcription: the key that is written without accidentals. Hypolydian natural (the usual transcription), Lydian natural, or any other of Alypius’ fifteen keys. This changes the note names only.
+- Sounding pitch: the frequency of the Hypolydian mese, in hertz or as a modern note at a′ = 440 Hz. Every other sign follows from it.
 - The pause after a piece that sounds, the size of the chart, and Greek names for the changes.
 
 ## Data
 
 - Names, shape codes, strokes and grid values of the signs come from the catalogue of the Greek Notation Workbench (version of 2 December 2026).
 - 132 of Alypius’ 140 signs can be built; the other eight need a change that has no key here.
-- Aristides’ diagram has 68 signs at 34 numerals, as the workbench catalogues them after Barker’s print; 50 can be built. Numeral n sounds n quarter-tones above A, on Winnington-Ingram’s assumption of a double octave A–a–a′.
+- Aristides’ diagram has 68 signs at 34 numerals, as the workbench catalogues them after Barker’s print; 50 can be built. Numeral n lies n quarter-tones above A, on Winnington-Ingram’s assumption of a double octave A–a–a′; the workbench places that A at the A of the usual transcription.
+
+## Names and pitch
+
+A note name in this game is a transcription, not a pitch, and the two have separate settings. The page begins with the Hypolydian mese at 180 Hz: Hagel (2009: 71) estimates it at about f or f♯ below middle c, which is 175 to 185 Hz at a′ = 440 Hz. The other signs follow in equal-tempered semitones and quarter-tones. The column beside the chart gives both for each sign, the frequency and then the written name.
 
 The help page (?) of the game says more about each of these.
 
-Version of 18 December 2026.
+Version of 19 December 2026.
