@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tetragonon</title>
+<meta name="description" content="A falling-block game of ancient Greek musical notation: every piece is a Greek letter built of squares. Turn it, mirror it, square it, halve it or break it, and when its figure is one of Alypius’ signs, or one of Aristides Quintilianus’, it sounds.">
+<meta property="og:title" content="Τετράγωνον · Tetragonon">
+<meta property="og:description" content="A falling-block game of ancient Greek musical notation: every piece is a Greek letter built of squares. Turn it, mirror it, square it, halve it or break it, and when its figure is one of Alypius’ signs, or one of Aristides Quintilianus’, it sounds.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://koprophagos.neocities.org/alypius-tetris">
+<meta property="og:image" content="https://raw.githubusercontent.com/Skatophagos/alypius-tetris/main/tetragonon-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A game of Tetragonon in play: letters built of squares stacked on a white chart, with the signs they make listed beside it">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Mono:wght@400;500&family=Fira+Sans:wght@400;600;800&family=GFS+Didot&display=swap">
+<style>
+/* An eye chart that plays: white chart, black optotypes, the chart's red and green bars for the two notations. One screen: chart at left, a slim reading column at right, key pad below. */
+:root{--paper:#eef0ea;--chart:#fdfdfb;--ink:#101314;--dim:#6d736e;--rule:#d3d7cf;--mute:#b4bab3;--voc:#c42c1a;--ins:#17734a;--ari:#2456a6;--btn:#e2e5de;
+  --sans:"Fira Sans",system-ui,"Segoe UI",sans-serif;--mono:"Fira Mono",ui-monospace,Menlo,monospace;--gr:"GFS Didot","Gentium Book Plus",Georgia,serif;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#0c0e0f;--chart:#15181a;--ink:#f0f1eb;--dim:#959b96;--rule:#2c3133;--mute:#4d5350;--voc:#ff6f5a;--ins:#4acb8b;--ari:#7fb0ff;--btn:#202527;color-scheme:dark}}
+:root[data-theme="dark"]{--paper:#0c0e0f;--chart:#15181a;--ink:#f0f1eb;--dim:#959b96;--rule:#2c3133;--mute:#4d5350;--voc:#ff6f5a;--ins:#4acb8b;--ari:#7fb0ff;--btn:#202527;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--paper);color:var(--ink);font:14px/1.35 var(--sans);display:flex;flex-direction:column;gap:7px;padding:8px 12px 6px;overflow:hidden;-webkit-user-select:none;user-select:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--ins);outline-offset:2px}
+.gr{font-family:var(--gr)} .v{color:var(--voc)} .i{color:var(--ins)} .a{color:var(--ari)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;align-items:baseline;gap:10px;flex:none}
+.top h1{margin:0;font:800 17px/1 var(--sans);letter-spacing:.2em}
+.top p{margin:0;color:var(--dim);font-size:12px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tools{display:flex;gap:6px;align-self:center}
+.tools button{min-width:32px;height:30px;padding:0 7px;border:1px solid var(--rule);border-radius:4px;background:transparent;font-weight:600}
+.tools button[aria-pressed="false"]{color:var(--dim);text-decoration:line-through}
+</style>
+<header class="top">
+  <h1 lang="grc">ΤΕΤΡΑΓΩΝΟΝ</h1>
+  <p>falling signs, after Alypius</p>
+  <div class="tools">
+    <button id="bSound" aria-pressed="true" aria-label="Sound">♪</button>
+    <button id="bPause" aria-label="Pause">Ⅱ</button>
+    <button id="bSet" aria-label="Settings">≡</button>
+    <button id="bHelp" aria-label="How it works">?</button>
+  </div>
+</header>
+
+<style>
+.strip{flex:none;display:grid;gap:2px}
+.srow{display:flex;align-items:center;gap:6px}
+.srow[hidden],#boxBoth[hidden],#boxRow[hidden]{display:none}
+.srow b{width:10px;font:600 10px/1 var(--mono)}
+.cells{flex:1;display:grid;grid-template-columns:repeat(70,1fr);gap:1px}
+.cells i{height:6px;background:var(--rule)}
+.cells i:nth-child(3n+1):not(:first-child){margin-left:1px}
+.cells i.no{background:transparent;box-shadow:inset 0 0 0 1px var(--rule)}
+#sv i.on{background:var(--voc)} #si i.on{background:var(--ins)} #sa i.on{background:var(--ari)}
+#sa i:nth-child(3n+1):not(:first-child){margin-left:0} #sa i:nth-child(2n+1):not(:first-child){margin-left:1px} #sa i:nth-child(47){margin-left:5px}       /* pairs; a wider gap where the second octave begins */
+.cells i.now{outline:2px solid var(--ink);outline-offset:0}
+</style>
+<section class="strip" aria-label="Signs 1 to 70 of the vocal and the instrumental notation, and the signs of Aristides 1.7 in pairs; a filled cell is a sign you have set down">
+  <div class="srow" id="rowV"><b class="v" title="vocal notation">V</b><div class="cells" id="sv"></div></div>
+  <div class="srow" id="rowI"><b class="i" title="instrumental notation">I</b><div class="cells" id="si"></div></div>
+  <div class="srow" id="rowA"><b class="a" title="the diagram of Aristides Quintilianus 1.7">A</b><div class="cells" id="sa"></div></div>
+</section>
+
+<style>
+.play{flex:1;min-height:0;display:flex;gap:10px;justify-content:center}
+.chart{flex:none;position:relative;align-self:flex-start;line-height:0;border:2px solid var(--ink);background:var(--chart)}
+.chart canvas{display:block;touch-action:none}
+#toast{position:absolute;left:0;right:0;top:30%;text-align:center;font:800 15px/1.2 var(--sans);letter-spacing:.12em;opacity:0;transition:opacity .25s;pointer-events:none}
+#toast.on{opacity:1}
+.veil{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:10px;background:var(--chart);background:color-mix(in srgb,var(--chart) 86%,transparent);line-height:1.35}
+.veil[hidden]{display:none}
+.card{max-width:250px;text-align:left}
+.card h2{margin:0 0 6px;font:800 15px/1.2 var(--sans);letter-spacing:.08em;text-wrap:balance}
+.card p{margin:0 0 8px;font-size:13px}
+.card button{display:block;width:100%;padding:11px 10px;border-radius:4px;font-weight:800;letter-spacing:.14em}
+.card .go{border:0;background:var(--ink);color:var(--chart)}
+.card .alt{margin-top:6px;border:1px solid var(--ink);background:transparent;padding:8px 10px;font-weight:600}
+.side{flex:1 1 112px;min-width:0;max-width:270px;display:flex;flex-direction:column;gap:8px}
+.minis{display:flex;gap:8px}
+.minis figure{margin:0;flex:1;min-width:0;border:1px solid var(--rule);background:var(--chart);padding:4px 4px 2px;text-align:center}
+.minis canvas{display:block;margin:0 auto;width:48px;height:48px}
+.minis figcaption{font:600 9px/1.4 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+.read{flex:1;min-height:0;overflow:hidden;border-top:2px solid var(--ink);padding-top:6px}
+.read .code{font:500 21px/1.1 var(--mono);overflow-wrap:anywhere}
+.read .ops{font:13px/1.25 var(--gr);color:var(--dim);min-height:16px;margin:2px 0 5px;overflow-wrap:anywhere}
+.read .what{font-size:12px;line-height:1.25;color:var(--dim);margin:-3px 0 6px}
+.read .what:empty{display:none}
+.read ul{list-style:none;margin:0;padding:0;display:grid;gap:5px}
+.read li{font-size:12px;line-height:1.25;border-left:3px solid currentColor;padding-left:6px}
+.read li b{font:500 12px/1 var(--mono)} .read li em{font-style:normal;font-weight:600;font-variant-numeric:tabular-nums;float:right;margin-left:4px}
+.read li span{display:block;color:var(--ink);font:14px/1.2 var(--gr);overflow-wrap:anywhere}
+.read li small{display:block;color:var(--dim);font-size:11px} .read li small span{display:inline;font:13px/1 var(--gr);color:inherit}
+.read li.none{border:0;padding:0;color:var(--dim)}
+.stats{margin:0;display:grid;grid-template-columns:1fr 1fr;gap:2px 8px;font-variant-numeric:tabular-nums}
+.stats div{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--rule);padding-top:2px}
+.stats dt{font:600 9px/1.4 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--dim);white-space:nowrap}
+.stats dd{margin:0;font-weight:600;white-space:nowrap}
+.stats .wide,.stats .all{grid-column:1/-1} .stats .wide dd{font:800 20px/1 var(--sans)}
+</style>
+<main class="play" id="play">
+  <div class="chart" id="chart">
+    <canvas id="board" width="240" height="380" aria-label="The chart"></canvas>
+    <div id="toast" role="status"></div>
+    <div class="veil" id="veil">
+      <div class="card">
+        <h2 id="vTitle">Every piece is a letter.</h2>
+        <p id="vText">Turn it, mirror it, square it, halve it, break it. When its figure is one of Alypius’ signs, it sounds: <b class="v">sung</b> for the vocal notation, <b class="i">plucked</b> for the instrumental, <b class="a">piped</b> for Aristides’ diagram. Fill a row to clear it.</p>
+        <button class="go" id="bGo">START</button>
+        <button class="alt" id="bGoSet">SETTINGS</button>
+      </div>
+    </div>
+  </div>
+  <aside class="side">
+    <div class="minis">
+      <figure><canvas id="cNext" width="96" height="96"></canvas><figcaption>Next</figcaption></figure>
+      <figure><canvas id="cHold" width="96" height="96"></canvas><figcaption>Hold</figcaption></figure>
+    </div>
+    <section class="read" aria-label="The form in play">
+      <div class="code" id="rCode">–</div>
+      <div class="ops" id="rOps" lang="grc"></div>
+      <div class="what" id="rWhat"></div>
+      <ul id="rSigns"></ul>
+    </section>
+    <dl class="stats">
+      <div class="wide"><dt>Score</dt><dd id="sScore">0</dd></div>
+      <div><dt>Lines</dt><dd id="sLines">0</dd></div>
+      <div><dt>Level</dt><dd id="sLevel">1</dd></div>
+      <div class="all"><dt>Signs</dt><dd id="sSigns">0</dd></div>
+    </dl>
+  </aside>
+</main>
+
+<style>
+.pad{flex:none;display:flex;gap:10px;max-width:680px;width:100%;margin:0 auto}
+.pad .grp{min-width:0;display:flex;flex-direction:column} .pad .change{flex:4} .pad .mid{flex:1} .pad .move{flex:3}
+.pad .grid{flex:1} .pad .mid .grid{grid-template-columns:1fr} .pad .tall{height:100%}
+.pad h2{margin:0 0 3px;font:600 9px/1.2 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pad .grid{display:grid;gap:5px} .pad .change .grid{grid-template-columns:repeat(4,1fr)} .pad .move .grid{grid-template-columns:repeat(3,1fr)}
+.pad button{position:relative;height:46px;border:0;border-radius:4px;background:var(--btn);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:0;min-width:0}
+.pad button:active{background:var(--mute)}
+.pad .g{font:600 19px/1 var(--mono)} .pad .g.up{transform:translateY(-6px)} .pad .l{font:600 8.5px/1 var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
+.pad .l.gr{text-transform:none;letter-spacing:0;font:500 11px/1 var(--mono)}
+.pad kbd{position:absolute;top:3px;left:5px;font:500 10px/1 var(--mono);color:var(--dim);display:none}
+.pad button[aria-pressed="true"]{background:var(--ink);color:var(--chart)} .pad button[aria-pressed="true"] .l,.pad button[aria-pressed="true"] kbd{color:var(--chart)}
+.pad button:disabled{opacity:.35;cursor:default}
+@media (hover:hover) and (min-width:700px){.pad kbd{display:block}}
+@media (max-height:560px){.pad button{height:40px} .read .code{font-size:17px}}
+</style>
+<nav class="pad" aria-label="Keys">
+  <div class="grp change">
+    <h2>Change the letter</h2>
+    <div class="grid">
+      <button data-a="half" aria-pressed="false" title="ἡμι-: half the letter"><span class="g">½</span><span class="l" data-en="half" data-gr="ημι">half</span><kbd></kbd></button>
+      <button data-a="ell" aria-pressed="false" title="ἐλλειπές: a stroke missing"><span class="g">^</span><span class="l" data-en="broken" data-gr="ελλ">broken</span><kbd></kbd></button>
+      <button data-a="square" aria-pressed="false" title="τετράγωνον: curves made square"><span class="g">□</span><span class="l" data-en="square" data-gr="τετ">square</span><kbd></kbd></button>
+      <button data-a="double" aria-pressed="false" title="διπλοῦν: the letter doubled"><span class="g">2</span><span class="l" data-en="double" data-gr="διπ">double</span><kbd></kbd></button>
+      <button data-a="mirror" aria-pressed="false" title="ἀπεστραμμένον: the mirror image"><span class="g">⇋</span><span class="l" data-en="mirror" data-gr="απε">mirror</span><kbd></kbd></button>
+      <button data-a="line" aria-pressed="false" title="κάτω γραμμὴν ἔχον: a line below"><span class="g up">_</span><span class="l" data-en="line" data-gr="κγε">line</span><kbd></kbd></button>
+      <button data-a="stroke" aria-pressed="false" title="γραμμὴν ἔχον: the stroke of the Lydian chromatic"><span class="g">/</span><span class="l" data-en="stroke" data-gr="γμη">stroke</span><kbd></kbd></button>
+      <button data-a="prime" aria-pressed="false" title="ἐπὶ τὴν ὀξύτητα: the octave mark"><span class="g">′</span><span class="l" data-en="octave" data-gr="ετο">octave</span><kbd></kbd></button>
+    </div>
+  </div>
+  <div class="grp mid">
+    <h2>Keep</h2>
+    <div class="grid">
+      <button data-a="hold" class="tall" title="Set the letter aside"><span class="g">⇅</span><span class="l" data-en="hold" data-gr="">hold</span><kbd></kbd></button>
+    </div>
+  </div>
+  <div class="grp move">
+    <h2>Move it</h2>
+    <div class="grid">
+      <button data-a="back" title="A quarter turn clockwise"><span class="g">↻</span><span class="l" data-en="back" data-gr="">back</span><kbd></kbd></button>
+      <button data-a="turn" title="A quarter turn anticlockwise"><span class="g">↺</span><span class="l" data-en="turn" data-gr="">turn</span><kbd></kbd></button>
+      <button data-a="drop" title="Drop"><span class="g">⤓</span><span class="l" data-en="drop" data-gr="">drop</span><kbd></kbd></button>
+      <button data-a="left" data-rep="1" title="Left"><span class="g">←</span><span class="l" data-en="left" data-gr="">left</span><kbd></kbd></button>
+      <button data-a="down" data-rep="1" title="Down"><span class="g">↓</span><span class="l" data-en="down" data-gr="">down</span><kbd></kbd></button>
+      <button data-a="right" data-rep="1" title="Right"><span class="g">→</span><span class="l" data-en="right" data-gr="">right</span><kbd></kbd></button>
+    </div>
+  </div>
+</nav>
+
+<style>
+.sheet{position:fixed;inset:0;background:var(--paper);padding:14px 16px 24px;overflow:auto;z-index:5}
+.sheet[hidden]{display:none}
+.sheet .in{max-width:62ch;margin:0 auto}
+.sheet h2{margin:0 0 10px;font:800 17px/1.2 var(--sans);letter-spacing:.1em}
+.sheet h3{margin:18px 0 4px;font:600 11px/1.3 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+.sheet p{margin:0 0 8px;font-size:14.5px;line-height:1.5}
+.sheet .x{position:sticky;top:0;float:right;height:32px;padding:0 12px;border:1px solid var(--ink);border-radius:4px;background:var(--paper);font-weight:600}
+#help{-webkit-user-select:text;user-select:text}
+#help table{border-collapse:collapse;width:100%;font-size:13.5px}
+#help td{border-top:1px solid var(--rule);padding:5px 8px 5px 0;vertical-align:top}
+#help td:first-child{white-space:nowrap;font-family:var(--gr);font-size:15px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button,.keys button,.plain{min-height:36px;padding:0 12px;border:1px solid var(--rule);border-radius:4px;background:var(--chart);font-weight:600}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--chart);border-color:var(--ink)}
+.keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px 32px;align-items:start}
+.keys h4{margin:0 0 2px;font:600 12px/1.3 var(--sans)}
+.keys .row{display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--rule);padding:4px 0}
+.keys span{font-size:13.5px;min-width:0} .keys span i{font:normal 14px/1.2 var(--gr);color:var(--dim)} .keys span b{font-weight:400;font-size:15px} .keys span b+i{font:13px/1.2 var(--sans)}
+.keys button{min-width:74px;font-family:var(--mono);font-weight:500}
+.keys button.wait{background:var(--ink);color:var(--chart);border-color:var(--ink)}
+.note{color:var(--dim);font-size:13px}
+.sheet a{color:inherit;text-decoration:underline;text-decoration-color:var(--mute);text-underline-offset:2px} .sheet a:hover{text-decoration-color:currentColor}
+#rSigns li.off{opacity:.42}
+</style>
+<div class="sheet" id="set" hidden>
+  <div class="in">
+    <button class="x" id="bSetClose">Done</button>
+    <h2>Settings</h2>
+    <h3>Notations in play</h3>
+    <div class="seg" id="segKinds">
+      <button data-v="V" aria-pressed="true">Vocal</button>
+      <button data-v="I" aria-pressed="true">Instrumental</button>
+      <button data-v="A" aria-pressed="false">Aristides’</button>
+    </div>
+    <p class="note">Each can be turned on or off; one at least stays on. Only the signs of the notations in play count: they sound, colour the piece, score and are listed. A figure that is a sign of another notation alone is then a mute piece.</p>
+    <div id="boxBoth">
+    <h3>A figure that is a sign in more than one notation</h3>
+    <div class="seg" id="segBoth">
+      <button data-v="both" aria-pressed="true">Sound all</button>
+      <button data-v="V" aria-pressed="false">Only the vocal</button>
+      <button data-v="I" aria-pressed="false">Only the instrumental</button>
+      <button data-v="A" aria-pressed="false">Only Aristides’</button>
+    </div>
+    </div>
+    <div id="boxRow">
+    <h3>Aristides’ diagram: a figure that stands at more than one numeral</h3>
+    <div class="seg" id="segRow">
+      <button data-v="u" aria-pressed="true">Upper row</button>
+      <button data-v="d" aria-pressed="false">Lower row</button>
+      <button data-v="both" aria-pressed="false">All</button>
+    </div>
+    <p class="note">The diagram has the same figure in the upper row at one numeral and in the lower row at the next, a diesis apart. With one row chosen a figure sounds one note of Aristides: where it comes back in the same row (numerals 2 and 40, 30 and 42, 3 and 22) the lower numeral sounds. With All, every numeral sounds, one after the other.</p>
+    </div>
+    <h3>Genus</h3>
+    <div class="seg" id="segGenus">
+      <button data-v="enh" aria-pressed="true">Enharmonic</button>
+      <button data-v="chr" aria-pressed="false">Chromatic</button>
+      <button data-v="dia" aria-pressed="false">Diatonic</button>
+    </div>
+    <p class="note">How the second and the third sign of a triplet of Alypius sound above the first: a quarter-tone and a semitone (enharmonic), a semitone and a tone (chromatic), a semitone each (diatonic). The second sign follows the workbench’s tables everywhere. The third sign is a tone above the first only when a chromatic pyknon stands on its own triplet; in the tables it more often keeps its own place, and the page cannot tell which use is meant. Aristides’ signs keep their dieses.</p>
+    <h3>Pitch</h3>
+    <div class="seg" id="segConv">
+      <button data-v="hl" aria-pressed="true">Hypolydian natural</button>
+      <button data-v="ln" aria-pressed="false">Lydian natural</button>
+    </div>
+    <p class="note">Hypolydian natural is the usual transcription (Bellermann 1847, Fortlage 1847), with Ϲ as a. Lydian natural (Bellermann 1841, and Hagel 2009 on the history of the notation) puts every note a fourth lower. Names and sounds both follow.</p>
+    <h3>Pause after a piece that sounds</h3>
+    <div class="seg" id="segRest">
+      <button data-v="0" aria-pressed="false">None</button>
+      <button data-v="1000" aria-pressed="false">1 s</button>
+      <button data-v="1500" aria-pressed="true">1.5 s</button>
+      <button data-v="2000" aria-pressed="false">2 s</button>
+    </div>
+    <p class="note">When a piece is set down as a sign, or a cleared row plays its notes, the next letter waits this long after the last note has begun, so that the two are not heard together. A piece that makes no sign is followed at once, and so is every piece while the sound is off.</p>
+    <h3>Chart width</h3>
+    <div class="seg" id="segCols">
+      <button data-v="10" aria-pressed="false">10</button>
+      <button data-v="12" aria-pressed="false">12</button>
+      <button data-v="14" aria-pressed="true">14</button>
+      <button data-v="16" aria-pressed="false">16</button>
+      <button data-v="18" aria-pressed="false">18</button>
+    </div>
+    <h3>Chart height</h3>
+    <div class="seg" id="segRows">
+      <button data-v="22" aria-pressed="false">22</button>
+      <button data-v="26" aria-pressed="false">26</button>
+      <button data-v="30" aria-pressed="true">30</button>
+      <button data-v="34" aria-pressed="false">34</button>
+    </div>
+    <p class="note" id="colsNote">Columns and rows. More columns give the letters room and make a row longer to fill; more rows give more time before the chart is full.</p>
+    <h3>Names of the changes</h3>
+    <div class="seg" id="segNames">
+      <button data-v="en" aria-pressed="true">English</button>
+      <button data-v="grc" aria-pressed="false" lang="el">Ἑλληνικά</button>
+    </div>
+    <p class="note">In Greek the keys below the chart carry the workbench’s short codes for Alypius’ words (ημι, ελλ, τετ, διπ, κγε, γμη, ετο, απε), and this sheet lists the words in full.</p>
+    <h3>Keys</h3>
+    <p class="note">Press a key’s button, then the key you want for it. A key taken from another action leaves that action without one. Escape pauses and is not for choosing.</p>
+    <div class="keys" id="keys"></div>
+    <p style="margin-top:12px"><button class="plain" id="bKeysReset">Put the keys back</button></p>
+  </div>
+</div>
+<div class="sheet" id="help" hidden>
+  <div class="in">
+    <button class="x" id="bClose">Close</button>
+    <h2>How it works</h2>
+    <p>Letters of the Greek alphabet fall down the chart, each drawn in squares: small where the letter allows, larger where it needs room. A full row clears. You may change a letter while it falls, in the ways Alypius describes his signs. The inside of a closed letter (ο, θ, β, δ, α, ρ) counts as filled once the letter is set down.</p>
+    <h3>When a piece sounds</h3>
+    <p>A piece sounds when its figure is the figure of one of the 140 signs of the vocal and the instrumental notation, or of one of the signs in the diagram of Aristides Quintilianus 1.7. The settings say which of the three notations are in play; Aristides’ is left out until it is turned on there. A <b class="v">vocal</b> sign is sung by a small choir, an <b class="i">instrumental</b> sign is plucked on a string, a sign of <b class="a">Aristides</b> is played on a reed pipe, and a figure that belongs to more than one gives all its notes unless the settings say otherwise. Nearly every upright letter is a vocal sign, so a new piece usually arrives singing; the instrumental signs are mostly letters turned or mirrored. A piece set down as a sign keeps its colour while it sounds, and the next letter comes only when it has finished; the settings say how long that pause is. The round arch, open below, is the λεῖμμα, the rest: it is silent.</p>
+    <p>Proportions do not count. Two figures are the same when they agree after repeated rows and columns are counted once, so a halved Π is a Γ and every straight bar is an ἰῶτα. Only where a figure bends does the length of a run of single squares count, as one or as more than one: that keeps Ϲ apart from &lt; and Υ from V. This is likeness of shape, as in the Forge of the workbench. It says nothing about which sign was derived from which.</p>
+    <h3>The changes</h3>
+    <table>
+      <tr><td lang="grc">ἀπεστραμμένον</td><td>mirror: the mirror image, left for right</td></tr>
+      <tr><td lang="grc">ἡμι-</td><td>half: press again for the next one. First the half-letter as the tables draw it, where there is one (δ, φ, μ), then the left, right, upper and lower half of the letter’s box.</td></tr>
+      <tr><td lang="grc">ἐλλειπές</td><td>broken: press again for the next one. First Alypius’ own form where he has one (η, β), otherwise the letter without the stroke drawn last; then the letter without each of its strokes in turn.</td></tr>
+      <tr><td lang="grc">τετράγωνον</td><td>square: the curves made square (β ε θ ο ρ σ φ ψ ω)</td></tr>
+      <tr><td lang="grc">διπλοῦν</td><td>double: only the four letters Alypius doubles, γ ξ π σ; a doubled γ is the δίγαμμα</td></tr>
+    </table>
+    <p>The column beside the chart says which half it is and which stroke is missing. A half or a missing stroke is not offered when it would leave a single square, a lone square beside the rest, a letter in more pieces than it had, or less than half of the letter. The exception is a remainder that is itself the figure of a sign: ει τετράγωνον without its upright comes apart into three bars, and those are ξῖ.</p>
+    <h3>Lines that take no room</h3>
+    <table>
+      <tr><td lang="grc">γραμμὴν ἔχον</td><td>stroke: a thin line through the piece. The catalogue has it on signs 24, 33, 42, 45 and 54, the upper movable notes of the Lydian chromatic. With the stroke they sound a semitone above their grid value, as in that table. On any other figure the stroke makes no sign.</td></tr>
+      <tr><td lang="grc">ἐπὶ τὴν ὀξύτητα</td><td>octave: a tick at the upper right. Signs 55 to 70 are signs 34 to 49 with the mark, an octave higher.</td></tr>
+      <tr><td lang="grc">κάτω γραμμὴν ἔχον</td><td>line: a line below. Only ου has it (V10).</td></tr>
+    </table>
+    <p>The three lines are drawn on the piece and occupy no square of the chart. They disappear when the piece is set down.</p>
+    <h3>Aristides’ signs</h3>
+    <p>With Aristides’ notation turned on in the settings, a third row of the strip holds the signs of the diagram in Aristides 1.7 as the workbench catalogues them after Barker’s print. The diagram numbers its places by dieses, up to 48 for the two octaves: a place for every diesis of the first octave (numerals 1 to 24) and for every semitone of the second (the even numerals 26 to 48), 36 places in all, each with an upper and a lower sign. Numeral 1 has only an unexplained sign beside it and numeral 48 has none, which leaves 34 places and 68 signs; the unexplained sign is left out here. On Winnington-Ingram’s assumption of a double octave A–a–a′, which the workbench follows, numeral n sounds n quarter-tones above A.</p>
+    <p>The diagram repeats its figures: the same figure stands in the upper row at one numeral and in the lower row at the next, and some pairs come back later (2 and 40, 30 and 42, 3 and 21–22). A figure therefore answers to two or three of these signs. The settings say which of them sounds: the one in the upper row, the one in the lower, or all of them, one note after the other, lowest first. Where a figure comes back in the same row, the lower numeral sounds. The signs that stay silent are dimmed in the column beside the chart. Most of the figures are also signs of Alypius. Eighteen cannot be built here: they need <span class="gr" lang="grc">ἀμελητικόν</span>, a line above or a doubled ου. In the strip the signs stand in pairs, upper then lower, with a wider gap where the second octave begins.</p>
+    <h3>Keys</h3>
+    <p>The changes are under the left hand (A S D F, Z X C V), the moves under the right (the arrows, Enter to drop), and the space bar between them sets the letter aside. The keys are listed, and can be changed, under Settings (≡), where the names of the changes can also be set to Greek. On a touch screen, drag across the chart to move the piece and tap the chart to turn it.</p>
+    <h3>The code</h3>
+    <p>The column beside the chart writes the form in play as the workbench does: 2 or ½, the letter, the side of a half, ^ for a missing stroke, # for square, _ for the line below, then the number of quarter turns anticlockwise, m for the mirror image, - for the stroke and ′ for the octave mark. The letter after ^ counts the strokes of the block drawing on this page; it is not the Forge’s lettering.</p>
+    <h3>Pitch</h3>
+    <p>The first sign of a triplet of Alypius sounds its note; the second and the third lie above it by the steps of the genus chosen in the settings. In the enharmonic, which is how the page begins, that is a quarter-tone and a semitone. In the chromatic and the diatonic the second sign is a semitone above the first, as in every table of the workbench. The third sign is a tone above the first when a chromatic pyknon stands on its own triplet (45 places in the workbench’s tables), and the page sounds it so in the chromatic. When the pyknon begins on the third sign of the triplet below, or the sign is a standing note, it keeps its own place, a semitone above the first (78 places); the page cannot tell these uses apart. The stroke marks the chromatic third sign in the Lydian tables, and a sign with the stroke sounds a tone above the first in any genus. The page follows no key: in the keys whose pyknon begins on a third sign, the enharmonic tables give the signs above it lower sounds than their place.</p>
+    <p>Note names and sounds follow the pitch chosen in the settings: Hypolydian natural, the usual transcription with Ϲ as a, or Lydian natural, a fourth lower. Aristides’ signs take their pitch from their numeral, as said above, and move with that choice too.</p>
+    <h3>What this page cannot build</h3>
+    <p>The signs you have set down stay marked in the strip, in this browser only. Eight signs of Alypius need a change that has no key here (<span class="gr" lang="grc">διεφθορός</span>, <span class="gr" lang="grc">καθειλκυσμένον</span>, <span class="gr" lang="grc">ἀμελητικόν</span>): V03, V51, I03, I37, I39, I52, I58, I60. Their cells in the strip are hollow.</p>
+    <h3>Data</h3>
+    <p>Names, shape codes, strokes and grid values of the signs come from the catalogue of the <a href="https://koprophagos.neocities.org/agmn" target="_blank" rel="noopener">Greek Notation Workbench</a> (version of 2 December 2026). I24 keeps its transmitted name, <span class="gr" lang="grc">δίγαμμα ἀνεστραμμένον</span>; its figure is the reversed Γ that the triplet 22–24 requires.</p>
+    <p>This game was taken out of the workbench to be played on its own. A copy will go back in later, hidden there like the workbench’s other Easter egg: look for a small falling block. The page is kept at <a href="https://github.com/Skatophagos/alypius-tetris" target="_blank" rel="noopener">github.com/Skatophagos/alypius-tetris</a>.</p>
+  </div>
+</div>
+
+<script type="application/json" id="signs">[{"k":"V01","n":1,"s":"V","gr":"","en":"lying omega (Aristides only)","c":"ω3?","p":"E♭2","g":-2},{"k":"V02","n":2,"s":"V","gr":"","en":"psi-form (Aristides only)","c":"ψ1?","p":"E♭2↑","g":-1.5,"t":1},{"k":"V03","n":3,"s":"V","gr":"","en":"chi-form (Aristides only)","c":"χ†1?","p":"E2","g":-1,"t":2},{"k":"V04","n":4,"s":"V","gr":"ἡμίφι πλάγιον ἀπεστραμμένον","en":"half-phi, lying on its side, turned away (reversed)","c":"½φ1m","p":"F2","g":0},{"k":"V05","n":5,"s":"V","gr":"","en":"upsilon-form (Aristides only)","c":"υ1?","p":"F2↑","g":0.5,"t":1},{"k":"V06","n":6,"s":"V","gr":"ταῦ πλάγιον ἀπεστραμμένον","en":"tau, lying on its side, turned away (reversed)","c":"τ1m","p":"F♯2","g":1,"t":2},{"k":"V07","n":7,"s":"V","gr":"σίγμα διπλοῦν ἀπεστραμμένον","en":"sigma, double, turned away (reversed)","c":"2σ0m","p":"G2","g":2},{"k":"V08","n":8,"s":"V","gr":"ῥῶ ἀνεστραμμένον","en":"rho, turned over","c":"ρv","p":"G2↑","g":2.5,"t":1},{"k":"V09","n":9,"s":"V","gr":"πῖ ἀνεστραμμένον","en":"pi, turned over","c":"π2","p":"G♯2","g":3,"t":2},{"k":"V10","n":10,"s":"V","gr":"ου κάτω γραμμὴν ἔχον","en":"omicron, with a line below","c":"ο_0","p":"A2","g":4},{"k":"V11","n":11,"s":"V","gr":"ξῖ διπλοῦν ἀνεστραμμένον","en":"xi, double, turned over","c":"2ξ1?","p":"A2↑","g":4.5,"t":1},{"k":"V12","n":12,"s":"V","gr":"ἀντίνυ","en":"anti-nu","c":"-ν","p":"A♯2","g":5,"t":2},{"k":"V13","n":13,"s":"V","gr":"μῦ ἀνεστραμμένον","en":"mu, turned over","c":"μ2","p":"B2","g":6},{"k":"V14","n":14,"s":"V","gr":"λάμβδα ἀνεστραμμένον","en":"lambda, turned over","c":"λ2","p":"B2↑","g":6.5,"t":1},{"k":"V15","n":15,"s":"V","gr":"κάππα ἀνεστραμμένον","en":"kappa, turned over","c":"κ1","p":"C3","g":7,"t":2},{"k":"V16","n":16,"s":"V","gr":"ἰῶτα πλάγιον","en":"iota, lying on its side","c":"ι1","p":"C3","g":7},{"k":"V17","n":17,"s":"V","gr":"ἡμιθῆτα κάτω νεῦον","en":"half-theta, pointing down","c":"½θ3","p":"C3↑","g":7.5,"t":1},{"k":"V18","n":18,"s":"V","gr":"ἦτα ἐλλειπὲς ἀπεστραμμένον","en":"eta, incomplete, turned away (reversed)","c":"η^0m","p":"C♯3","g":8,"t":2},{"k":"V19","n":19,"s":"V","gr":"ζῆτα ἐλλειπές","en":"zeta, incomplete","c":"ζ^0","p":"D3","g":9},{"k":"V20","n":20,"s":"V","gr":"δίγαμμα","en":"digamma","c":"2γ0","p":"D3↑","g":9.5,"t":1},{"k":"V21","n":21,"s":"V","gr":"δέλτα ἀνεστραμμένον","en":"delta, turned over","c":"δ2","p":"D♯3","g":10,"t":2},{"k":"V22","n":22,"s":"V","gr":"γάμμα ἀπεστραμμένον","en":"gamma, turned away (reversed)","c":"γ0m","p":"E3","g":11},{"k":"V23","n":23,"s":"V","gr":"βῆτα ἐλλειπές","en":"beta, incomplete","c":"β^0","p":"E3↑","g":11.5,"t":1},{"k":"V24","n":24,"s":"V","gr":"ἄλφα ἀνεστραμμένον","en":"alpha, turned over","c":"α2","p":"F3","g":12,"t":2,"x":1},{"k":"V25","n":25,"s":"V","gr":"ω","en":"omega","c":"ω0","p":"F3","g":12},{"k":"V26","n":26,"s":"V","gr":"ψῖ","en":"psi","c":"ψ0","p":"F3↑","g":12.5,"t":1},{"k":"V27","n":27,"s":"V","gr":"χῖ","en":"chi","c":"χ0","p":"F♯3","g":13,"t":2},{"k":"V28","n":28,"s":"V","gr":"φῖ","en":"phi","c":"φ0","p":"G3","g":14},{"k":"V29","n":29,"s":"V","gr":"υ","en":"upsilon","c":"υ0","p":"G3↑","g":14.5,"t":1},{"k":"V30","n":30,"s":"V","gr":"ταῦ","en":"tau","c":"τ0","p":"G♯3","g":15,"t":2},{"k":"V31","n":31,"s":"V","gr":"σίγμα","en":"sigma","c":"σ0","p":"A3","g":16},{"k":"V32","n":32,"s":"V","gr":"ῥῶ","en":"rho","c":"ρ0","p":"A3↑","g":16.5,"t":1},{"k":"V33","n":33,"s":"V","gr":"πῖ","en":"pi","c":"π0","p":"A♯3","g":17,"t":2,"x":1},{"k":"V34","n":34,"s":"V","gr":"ου","en":"omicron","c":"ο0","p":"B3","g":18},{"k":"V35","n":35,"s":"V","gr":"ξῖ","en":"xi","c":"ξ0","p":"B3↑","g":18.5,"t":1},{"k":"V36","n":36,"s":"V","gr":"νῦ","en":"nu","c":"ν0","p":"C4","g":19,"t":2},{"k":"V37","n":37,"s":"V","gr":"μῦ","en":"mu","c":"μ0","p":"C4","g":19},{"k":"V38","n":38,"s":"V","gr":"λάμβδα","en":"lambda","c":"λ0","p":"C4↑","g":19.5,"t":1},{"k":"V39","n":39,"s":"V","gr":"κάππα","en":"kappa","c":"κ0","p":"C♯4","g":20,"t":2},{"k":"V40","n":40,"s":"V","gr":"ἰῶτα","en":"iota","c":"ι0","p":"D4","g":21},{"k":"V41","n":41,"s":"V","gr":"θῆτα","en":"theta","c":"θ0","p":"D4↑","g":21.5,"t":1},{"k":"V42","n":42,"s":"V","gr":"ἦτα","en":"eta","c":"η0","p":"D♯4","g":22,"t":2,"x":1},{"k":"V43","n":43,"s":"V","gr":"ζῆτα","en":"zeta","c":"ζ0","p":"E4","g":23},{"k":"V44","n":44,"s":"V","gr":"ει τετράγωνον","en":"epsilon, square","c":"ε#0","p":"E4↑","g":23.5,"t":1},{"k":"V45","n":45,"s":"V","gr":"δέλτα","en":"delta","c":"δ0","p":"F4","g":24,"t":2,"x":1},{"k":"V46","n":46,"s":"V","gr":"γάμμα","en":"gamma","c":"γ0","p":"F4","g":24},{"k":"V47","n":47,"s":"V","gr":"βῆτα","en":"beta","c":"β0","p":"F4↑","g":24.5,"t":1},{"k":"V48","n":48,"s":"V","gr":"ἄλφα","en":"alpha","c":"α0","p":"F♯4","g":25,"t":2},{"k":"V49","n":49,"s":"V","gr":"ω τετράγωνον ὕπτιον","en":"omega, square, on its back","c":"ω#2","p":"G4","g":26},{"k":"V50","n":50,"s":"V","gr":"ψῖ κάτω νεῦον","en":"psi, pointing down","c":"ψ2","p":"G4↑","g":26.5,"t":1},{"k":"V51","n":51,"s":"V","gr":"χῖ διεφθορός","en":"chi, distorted","c":"χ†0","p":"G♯4","g":27,"t":2},{"k":"V52","n":52,"s":"V","gr":"φῖ πλάγιον","en":"phi, lying on its side","c":"φ1","p":"A4","g":28},{"k":"V53","n":53,"s":"V","gr":"υ κάτω νεῦον","en":"upsilon, pointing down","c":"υ2","p":"A4↑","g":28.5,"t":1},{"k":"V54","n":54,"s":"V","gr":"ταῦ ἀνεστραμμένον","en":"tau, turned over","c":"τ2","p":"A♯4","g":29,"t":2,"x":1},{"k":"V55","n":55,"s":"V","gr":"ου (ἐπὶ τὴν ὀξύτητα)","en":"omicron, octave mark","c":"ο0′","p":"B4","g":30,"o":1},{"k":"V56","n":56,"s":"V","gr":"ξῖ (ἐπὶ τὴν ὀξύτητα)","en":"xi, octave mark","c":"ξ0′","p":"B4↑","g":30.5,"t":1,"o":1},{"k":"V57","n":57,"s":"V","gr":"νῦ (ἐπὶ τὴν ὀξύτητα)","en":"nu, octave mark","c":"ν0′","p":"C5","g":31,"t":2,"o":1},{"k":"V58","n":58,"s":"V","gr":"μῦ (ἐπὶ τὴν ὀξύτητα)","en":"mu, octave mark","c":"μ0′","p":"C5","g":31,"o":1},{"k":"V59","n":59,"s":"V","gr":"λάμβδα (ἐπὶ τὴν ὀξύτητα)","en":"lambda, octave mark","c":"λ0′","p":"C5↑","g":31.5,"t":1,"o":1},{"k":"V60","n":60,"s":"V","gr":"κάππα (ἐπὶ τὴν ὀξύτητα)","en":"kappa, octave mark","c":"κ0′","p":"C♯5","g":32,"t":2,"o":1},{"k":"V61","n":61,"s":"V","gr":"ἰῶτα (ἐπὶ τὴν ὀξύτητα)","en":"iota, octave mark","c":"ι0′","p":"D5","g":33,"o":1},{"k":"V62","n":62,"s":"V","gr":"θῆτα (ἐπὶ τὴν ὀξύτητα)","en":"theta, octave mark","c":"θ0′","p":"D5↑","g":33.5,"t":1,"o":1},{"k":"V63","n":63,"s":"V","gr":"ἦτα (ἐπὶ τὴν ὀξύτητα)","en":"eta, octave mark","c":"η0′","p":"D♯5","g":34,"t":2,"o":1},{"k":"V64","n":64,"s":"V","gr":"ζῆτα (ἐπὶ τὴν ὀξύτητα)","en":"zeta, octave mark","c":"ζ0′","p":"E5","g":35,"o":1},{"k":"V65","n":65,"s":"V","gr":"ει τετράγωνον (ἐπὶ τὴν ὀξύτητα)","en":"epsilon, square, octave mark","c":"ε#0′","p":"E5↑","g":35.5,"t":1,"o":1},{"k":"V66","n":66,"s":"V","gr":"δέλτα (ἐπὶ τὴν ὀξύτητα)","en":"delta, octave mark","c":"δ0′","p":"F5","g":36,"t":2,"o":1},{"k":"V67","n":67,"s":"V","gr":"γάμμα (ἐπὶ τὴν ὀξύτητα)","en":"gamma, octave mark","c":"γ0′","p":"F5","g":36,"o":1},{"k":"V68","n":68,"s":"V","gr":"βῆτα (ἐπὶ τὴν ὀξύτητα)","en":"beta, octave mark","c":"β0′","p":"F5↑","g":36.5,"t":1,"o":1},{"k":"V69","n":69,"s":"V","gr":"ἄλφα (ἐπὶ τὴν ὀξύτητα)","en":"alpha, octave mark","c":"α0′","p":"F♯5","g":37,"t":2,"o":1},{"k":"V70","n":70,"s":"V","gr":"ω τετράγωνον ὕπτιον (ἐπὶ τὴν ὀξύτητα)","en":"omega, square, on its back, octave mark","c":"ω#2′","p":"G5","g":38,"o":1},{"k":"I01","n":1,"s":"I","gr":"","en":"lying omega (Aristides only)","c":"ω1?","p":"E♭2","g":-2},{"k":"I02","n":2,"s":"I","gr":"","en":"psi-form (Aristides only)","c":"ψ3?","p":"E♭2↑","g":-1.5,"t":1},{"k":"I03","n":3,"s":"I","gr":"","en":"chi-form (Aristides only)","c":"χ†1?","p":"E2","g":-1,"t":2},{"k":"I04","n":4,"s":"I","gr":"ἡμίφι πλάγιον","en":"half-phi, lying on its side","c":"½φ1","p":"F2","g":0},{"k":"I05","n":5,"s":"I","gr":"","en":"upsilon-form (Aristides only)","c":"υ3?","p":"F2↑","g":0.5,"t":1},{"k":"I06","n":6,"s":"I","gr":"ταῦ ὀρθόν","en":"tau, upright","c":"τ0","p":"F♯2","g":1,"t":2},{"k":"I07","n":7,"s":"I","gr":"σίγμα διπλοῦν","en":"sigma, double","c":"2σ0","p":"G2","g":2},{"k":"I08","n":8,"s":"I","gr":"σίγμα διπλοῦν ἀνεστραμμένον","en":"sigma, double, turned over","c":"2σ1","p":"G2↑","g":2.5,"t":1},{"k":"I09","n":9,"s":"I","gr":"σίγμα διπλοῦν ἀπεστραμμένον","en":"sigma, double, turned away (reversed)","c":"2σ0m","p":"G♯2","g":3,"t":2},{"k":"I10","n":10,"s":"I","gr":"ἦτα","en":"eta","c":"η0","p":"A2","g":4},{"k":"I11","n":11,"s":"I","gr":"πῖ διπλοῦν ἀνεστραμμένον","en":"pi, double, turned over","c":"2π2","p":"A2↑","g":4.5,"t":1},{"k":"I12","n":12,"s":"I","gr":"πῖ διπλοῦν","en":"pi, double","c":"2π0","p":"A♯2","g":5,"t":2},{"k":"I13","n":13,"s":"I","gr":"ἦτα ἐλλειπές","en":"eta, incomplete","c":"η^0","p":"B2","g":6},{"k":"I14","n":14,"s":"I","gr":"ἦτα ἐλλειπὲς ὕπτιον","en":"eta, incomplete, on its back","c":"η^1","p":"B2↑","g":6.5,"t":1},{"k":"I15","n":15,"s":"I","gr":"ἦτα ἐλλειπὲς ἀπεστραμμένον","en":"eta, incomplete, turned away (reversed)","c":"η^0m","p":"C3","g":7,"t":2},{"k":"I16","n":16,"s":"I","gr":"ει τετράγωνον","en":"epsilon, square","c":"ε#0","p":"C3","g":7},{"k":"I17","n":17,"s":"I","gr":"ει τετράγωνον ὕπτιον","en":"epsilon, square, on its back","c":"ε#1","p":"C3↑","g":7.5,"t":1},{"k":"I18","n":18,"s":"I","gr":"ει τετράγωνον ἀπεστραμμένον","en":"epsilon, square, turned away (reversed)","c":"ε#0m","p":"C♯3","g":8,"t":2},{"k":"I19","n":19,"s":"I","gr":"ταῦ πλάγιον","en":"tau, lying on its side","c":"τ1","p":"D3","g":9},{"k":"I20","n":20,"s":"I","gr":"ταῦ ἀνεστραμμένον","en":"tau, turned over","c":"τ2","p":"D3↑","g":9.5,"t":1},{"k":"I21","n":21,"s":"I","gr":"ταῦ πλάγιον ἀπεστραμμένον","en":"tau, lying on its side, turned away (reversed)","c":"τ1m","p":"D♯3","g":10,"t":2},{"k":"I22","n":22,"s":"I","gr":"γάμμα ὀρθόν","en":"gamma, upright","c":"γ0","p":"E3","g":11},{"k":"I23","n":23,"s":"I","gr":"γάμμα ἀνεστραμμένον","en":"gamma, turned over","c":"γ1","p":"E3↑","g":11.5,"t":1},{"k":"I24","n":24,"s":"I","gr":"δίγαμμα ἀνεστραμμένον","en":"digamma, turned over","c":"γ0m","p":"F3","g":12,"t":2,"x":1},{"k":"I25","n":25,"s":"I","gr":"ἡμίμυ ἀριστερόν","en":"half-mu, left","c":"½μ(0","p":"F3","g":12},{"k":"I26","n":26,"s":"I","gr":"ἡμίμυ ὕπτιον","en":"half-mu, on its back","c":"½μ(1","p":"F3↑","g":12.5,"t":1},{"k":"I27","n":27,"s":"I","gr":"ἡμίμυ δεξιόν","en":"half-mu, right","c":"½μ)0","p":"F♯3","g":13,"t":2},{"k":"I28","n":28,"s":"I","gr":"δίγαμμα","en":"digamma","c":"2γ0","p":"G3","g":14},{"k":"I29","n":29,"s":"I","gr":"δίγαμμα ἀνεστραμμένον","en":"digamma, turned over","c":"2γ1","p":"G3↑","g":14.5,"t":1},{"k":"I30","n":30,"s":"I","gr":"δίγαμμα ἀπεστραμμένον","en":"digamma, turned away (reversed)","c":"2γ0m","p":"G♯3","g":15,"t":2},{"k":"I31","n":31,"s":"I","gr":"σίγμα","en":"sigma","c":"σ0","p":"A3","g":16},{"k":"I32","n":32,"s":"I","gr":"σίγμα ἀνεστραμμένον","en":"sigma, turned over","c":"σ1","p":"A3↑","g":16.5,"t":1},{"k":"I33","n":33,"s":"I","gr":"σίγμα ἀπεστραμμένον","en":"sigma, turned away (reversed)","c":"σ0m","p":"A♯3","g":17,"t":2,"x":1},{"k":"I34","n":34,"s":"I","gr":"κάππα","en":"kappa","c":"κ0","p":"B3","g":18},{"k":"I35","n":35,"s":"I","gr":"κάππα ἀνεστραμμένον","en":"kappa, turned over","c":"κ1","p":"B3↑","g":18.5,"t":1},{"k":"I36","n":36,"s":"I","gr":"κάππα ἀπεστραμμένον","en":"kappa, turned away (reversed)","c":"κ0m","p":"C4","g":19,"t":2},{"k":"I37","n":37,"s":"I","gr":"πῖ καθειλκυσμένον","en":"pi, drawn down","c":"π~0","p":"C4","g":19},{"k":"I38","n":38,"s":"I","gr":"ἡμίδελτα ὕπτιον","en":"half-delta, on its back","c":"½δ1?","p":"C4↑","g":19.5,"t":1},{"k":"I39","n":39,"s":"I","gr":"ἡμίδελτα καθειλκυσμένον","en":"half-delta, drawn down","c":"½δ~0?","p":"C♯4","g":20,"t":2},{"k":"I40","n":40,"s":"I","gr":"λάμβδα πλάγιον","en":"lambda, lying on its side","c":"λ1","p":"D4","g":21},{"k":"I41","n":41,"s":"I","gr":"λάμβδα ἀνεστραμμένον","en":"lambda, turned over","c":"λ2","p":"D4↑","g":21.5,"t":1},{"k":"I42","n":42,"s":"I","gr":"λάμβδα πλάγιον ἀπεστραμμένον","en":"lambda, lying on its side, turned away (reversed)","c":"λ1m","p":"D♯4","g":22,"t":2,"x":1},{"k":"I43","n":43,"s":"I","gr":"πῖ πλάγιον","en":"pi, lying on its side","c":"π1","p":"E4","g":23},{"k":"I44","n":44,"s":"I","gr":"πῖ ἀνεστραμμένον","en":"pi, turned over","c":"π2","p":"E4↑","g":23.5,"t":1},{"k":"I45","n":45,"s":"I","gr":"πῖ πλάγιον ἀπεστραμμένον","en":"pi, lying on its side, turned away (reversed)","c":"π1m","p":"F4","g":24,"t":2,"x":1},{"k":"I46","n":46,"s":"I","gr":"νῦ","en":"nu","c":"ν0","p":"F4","g":24},{"k":"I47","n":47,"s":"I","gr":"ὀξεῖα","en":"acute accent","c":"/","p":"F4↑","g":24.5,"t":1},{"k":"I48","n":48,"s":"I","gr":"βαρεῖα","en":"grave accent","c":"\\","p":"F♯4","g":25,"t":2},{"k":"I49","n":49,"s":"I","gr":"ζῆτα","en":"zeta","c":"ζ0","p":"G4","g":26},{"k":"I50","n":50,"s":"I","gr":"ἡμίαλφα δεξιὸν κάτω νεῦον","en":"half-alpha, right, pointing down","c":"½α)v","p":"G4↑","g":26.5,"t":1},{"k":"I51","n":51,"s":"I","gr":"ἡμίαλφα ἀριστερὸν κάτω νεῦον","en":"half-alpha, left, pointing down","c":"½α(v","p":"G♯4","g":27,"t":2},{"k":"I52","n":52,"s":"I","gr":"ἦτα ἀμελητικὸν καθειλκυσμένον","en":"eta, carelessly made, drawn down","c":"η!~0","p":"A4","g":28},{"k":"I53","n":53,"s":"I","gr":"ἡμίαλφα ἀριστερὸν ἄνω νεῦον","en":"half-alpha, left, pointing up","c":"½α(0","p":"A4↑","g":28.5,"t":1},{"k":"I54","n":54,"s":"I","gr":"ἡμίαλφα δεξιὸν ἄνω νεῦον","en":"half-alpha, right, pointing up","c":"½α)0","p":"A♯4","g":29,"t":2,"x":1},{"k":"I55","n":55,"s":"I","gr":"κάππα (ἐπὶ τὴν ὀξύτητα)","en":"kappa, octave mark","c":"κ0′","p":"B4","g":30,"o":1},{"k":"I56","n":56,"s":"I","gr":"κάππα ἀνεστραμμένον (ἐπὶ τὴν ὀξύτητα)","en":"kappa, turned over, octave mark","c":"κ1′","p":"B4↑","g":30.5,"t":1,"o":1},{"k":"I57","n":57,"s":"I","gr":"κάππα ἀπεστραμμένον (ἐπὶ τὴν ὀξύτητα)","en":"kappa, turned away (reversed), octave mark","c":"κ0m′","p":"C5","g":31,"t":2,"o":1},{"k":"I58","n":58,"s":"I","gr":"πῖ καθειλκυσμένον (ἐπὶ τὴν ὀξύτητα)","en":"pi, drawn down, octave mark","c":"π~0′","p":"C5","g":31,"o":1},{"k":"I59","n":59,"s":"I","gr":"ἡμίδελτα ὕπτιον (ἐπὶ τὴν ὀξύτητα)","en":"half-delta, on its back, octave mark","c":"½δ1′","p":"C5↑","g":31.5,"t":1,"o":1},{"k":"I60","n":60,"s":"I","gr":"ἡμίδελτα καθειλκυσμένον (ἐπὶ τὴν ὀξύτητα)","en":"half-delta, drawn down, octave mark","c":"½δ~0′","p":"C♯5","g":32,"t":2,"o":1},{"k":"I61","n":61,"s":"I","gr":"λάμβδα πλάγιον (ἐπὶ τὴν ὀξύτητα)","en":"lambda, lying on its side, octave mark","c":"λ1′","p":"D5","g":33,"o":1},{"k":"I62","n":62,"s":"I","gr":"λάμβδα ἀνεστραμμένον (ἐπὶ τὴν ὀξύτητα)","en":"lambda, turned over, octave mark","c":"λ2′","p":"D5↑","g":33.5,"t":1,"o":1},{"k":"I63","n":63,"s":"I","gr":"λάμβδα πλάγιον ἀπεστραμμένον (ἐπὶ τὴν ὀξύτητα)","en":"lambda, lying on its side, turned away (reversed), octave mark","c":"λ1m′","p":"D♯5","g":34,"t":2,"o":1},{"k":"I64","n":64,"s":"I","gr":"πῖ πλάγιον (ἐπὶ τὴν ὀξύτητα)","en":"pi, lying on its side, octave mark","c":"π1′","p":"E5","g":35,"o":1},{"k":"I65","n":65,"s":"I","gr":"πῖ ἀνεστραμμένον (ἐπὶ τὴν ὀξύτητα)","en":"pi, turned over, octave mark","c":"π2′","p":"E5↑","g":35.5,"t":1,"o":1},{"k":"I66","n":66,"s":"I","gr":"πῖ πλάγιον ἀπεστραμμένον (ἐπὶ τὴν ὀξύτητα)","en":"pi, lying on its side, turned away (reversed), octave mark","c":"π1m′","p":"F5","g":36,"t":2,"o":1},{"k":"I67","n":67,"s":"I","gr":"νῦ (ἐπὶ τὴν ὀξύτητα)","en":"nu, octave mark","c":"ν0′","p":"F5","g":36,"o":1},{"k":"I68","n":68,"s":"I","gr":"ὀξεῖα (ἐπὶ τὴν ὀξύτητα)","en":"acute accent, octave mark","c":"/′","p":"F5↑","g":36.5,"t":1,"o":1},{"k":"I69","n":69,"s":"I","gr":"βαρεῖα (ἐπὶ τὴν ὀξύτητα)","en":"grave accent, octave mark","c":"\\′","p":"F♯5","g":37,"t":2,"o":1},{"k":"I70","n":70,"s":"I","gr":"ζῆτα (ἐπὶ τὴν ὀξύτητα)","en":"zeta, octave mark","c":"ζ0′","p":"G5","g":38,"o":1},{"k":"A02u","n":2,"s":"A","gr":"","en":"","c":"ο_3","p":"A♯2","g":5.0,"nu":"β","r":"u"},{"k":"A02d","n":2,"s":"A","gr":"","en":"","c":"ο_1","p":"A♯2","g":5.0,"nu":"β","r":"d"},{"k":"A03u","n":3,"s":"A","gr":"","en":"","c":"λ1","p":"A♯2↑","g":5.5,"nu":"γ","r":"u"},{"k":"A03d","n":3,"s":"A","gr":"","en":"","c":"λ1m","p":"A♯2↑","g":5.5,"nu":"γ","r":"d"},{"k":"A04u","n":4,"s":"A","gr":"","en":"","c":"ο!_2","p":"B2","g":6.0,"nu":"δ","r":"u"},{"k":"A04d","n":4,"s":"A","gr":"","en":"","c":"ο!_0","p":"B2","g":6.0,"nu":"δ","r":"d"},{"k":"A05u","n":5,"s":"A","gr":"","en":"","c":"π2","p":"B2↑","g":6.5,"nu":"ε","r":"u"},{"k":"A05d","n":5,"s":"A","gr":"","en":"","c":"π0","p":"B2↑","g":6.5,"nu":"ε","r":"d"},{"k":"A06u","n":6,"s":"A","gr":"","en":"","c":"ο!_0","p":"C3","g":7.0,"nu":"ϛ","r":"u"},{"k":"A06d","n":6,"s":"A","gr":"","en":"","c":"ο!_2","p":"C3","g":7.0,"nu":"ϛ","r":"d"},{"k":"A07u","n":7,"s":"A","gr":"","en":"","c":"γ1","p":"C3↑","g":7.5,"nu":"ζ","r":"u"},{"k":"A07d","n":7,"s":"A","gr":"","en":"","c":"γ1m","p":"C3↑","g":7.5,"nu":"ζ","r":"d"},{"k":"A08u","n":8,"s":"A","gr":"","en":"","c":"γ1m","p":"C♯3","g":8.0,"nu":"η","r":"u"},{"k":"A08d","n":8,"s":"A","gr":"","en":"","c":"γ0","p":"C♯3","g":8.0,"nu":"η","r":"d"},{"k":"A09u","n":9,"s":"A","gr":"","en":"","c":"δ‾0","p":"C♯3↑","g":8.5,"nu":"θ","r":"u"},{"k":"A09d","n":9,"s":"A","gr":"","en":"","c":"δ2","p":"C♯3↑","g":8.5,"nu":"θ","r":"d"},{"k":"A10u","n":10,"s":"A","gr":"","en":"","c":"δ2","p":"D3","g":9.0,"nu":"ι","r":"u"},{"k":"A10d","n":10,"s":"A","gr":"","en":"","c":"δ‾0","p":"D3","g":9.0,"nu":"ι","r":"d"},{"k":"A11u","n":11,"s":"A","gr":"","en":"","c":"ε#0","p":"D3↑","g":9.5,"nu":"ια","r":"u"},{"k":"A11d","n":11,"s":"A","gr":"","en":"","c":"ε#0m","p":"D3↑","g":9.5,"nu":"ια","r":"d"},{"k":"A12u","n":12,"s":"A","gr":"","en":"","c":"ε#0m","p":"D♯3","g":10.0,"nu":"ιβ","r":"u"},{"k":"A12d","n":12,"s":"A","gr":"","en":"","c":"ε#0","p":"D♯3","g":10.0,"nu":"ιβ","r":"d"},{"k":"A13u","n":13,"s":"A","gr":"","en":"","c":"η^1m","p":"D♯3↑","g":10.5,"nu":"ιγ","r":"u"},{"k":"A13d","n":13,"s":"A","gr":"","en":"","c":"η^1","p":"D♯3↑","g":10.5,"nu":"ιγ","r":"d"},{"k":"A14u","n":14,"s":"A","gr":"","en":"","c":"η^1","p":"E3","g":11.0,"nu":"ιδ","r":"u"},{"k":"A14d","n":14,"s":"A","gr":"","en":"","c":"η^1m","p":"E3","g":11.0,"nu":"ιδ","r":"d"},{"k":"A15u","n":15,"s":"A","gr":"","en":"","c":"η^2","p":"E3↑","g":11.5,"nu":"ιε","r":"u"},{"k":"A15d","n":15,"s":"A","gr":"","en":"","c":"η^2m","p":"E3↑","g":11.5,"nu":"ιε","r":"d"},{"k":"A16u","n":16,"s":"A","gr":"","en":"","c":"ε0m","p":"F3","g":12.0,"nu":"ιϛ","r":"u"},{"k":"A16d","n":16,"s":"A","gr":"","en":"","c":"ε0","p":"F3","g":12.0,"nu":"ιϛ","r":"d"},{"k":"A17u","n":17,"s":"A","gr":"","en":"","c":"ε0","p":"F3↑","g":12.5,"nu":"ιζ","r":"u"},{"k":"A17d","n":17,"s":"A","gr":"","en":"","c":"ε0m","p":"F3↑","g":12.5,"nu":"ιζ","r":"d"},{"k":"A18u","n":18,"s":"A","gr":"","en":"","c":"κ^0","p":"F♯3","g":13.0,"nu":"ιη","r":"u"},{"k":"A18d","n":18,"s":"A","gr":"","en":"","c":"κ^0m","p":"F♯3","g":13.0,"nu":"ιη","r":"d"},{"k":"A19u","n":19,"s":"A","gr":"","en":"","c":"κ^0m","p":"F♯3↑","g":13.5,"nu":"ιθ","r":"u"},{"k":"A19d","n":19,"s":"A","gr":"","en":"","c":"κ^0","p":"F♯3↑","g":13.5,"nu":"ιθ","r":"d"},{"k":"A20u","n":20,"s":"A","gr":"","en":"","c":"2ο^g1","p":"G3","g":14.0,"nu":"κ","r":"u"},{"k":"A20d","n":20,"s":"A","gr":"","en":"","c":"2ο^g3","p":"G3","g":14.0,"nu":"κ","r":"d"},{"k":"A21u","n":21,"s":"A","gr":"","en":"","c":"λ1m","p":"G3↑","g":14.5,"nu":"κα","r":"u"},{"k":"A21d","n":21,"s":"A","gr":"","en":"","c":"λ1","p":"G3↑","g":14.5,"nu":"κα","r":"d"},{"k":"A22u","n":22,"s":"A","gr":"","en":"","c":"λ1","p":"G♯3","g":15.0,"nu":"κβ","r":"u"},{"k":"A22d","n":22,"s":"A","gr":"","en":"","c":"λ1m","p":"G♯3","g":15.0,"nu":"κβ","r":"d"},{"k":"A23u","n":23,"s":"A","gr":"","en":"","c":"υ!0","p":"G♯3↑","g":15.5,"nu":"κγ","r":"u"},{"k":"A23d","n":23,"s":"A","gr":"","en":"","c":"υ!0m","p":"G♯3↑","g":15.5,"nu":"κγ","r":"d"},{"k":"A24u","n":24,"s":"A","gr":"","en":"","c":"υ!0m","p":"A3","g":16.0,"nu":"κδ","r":"u"},{"k":"A24d","n":24,"s":"A","gr":"","en":"","c":"υ!0","p":"A3","g":16.0,"nu":"κδ","r":"d"},{"k":"A26u","n":26,"s":"A","gr":"","en":"","c":"τ1","p":"A♯3","g":17.0,"nu":"κϛ","r":"u"},{"k":"A26d","n":26,"s":"A","gr":"","en":"","c":"τ1m","p":"A♯3","g":17.0,"nu":"κϛ","r":"d"},{"k":"A28u","n":28,"s":"A","gr":"","en":"","c":"2γ0m","p":"B3","g":18.0,"nu":"κη","r":"u"},{"k":"A28d","n":28,"s":"A","gr":"","en":"","c":"2γ0","p":"B3","g":18.0,"nu":"κη","r":"d"},{"k":"A30u","n":30,"s":"A","gr":"","en":"","c":"ψ3","p":"C4","g":19.0,"nu":"λ","r":"u"},{"k":"A30d","n":30,"s":"A","gr":"","en":"","c":"ψ1","p":"C4","g":19.0,"nu":"λ","r":"d"},{"k":"A32u","n":32,"s":"A","gr":"","en":"","c":"ω0","p":"C♯4","g":20.0,"nu":"λβ","r":"u"},{"k":"A32d","n":32,"s":"A","gr":"","en":"","c":"ω2","p":"C♯4","g":20.0,"nu":"λβ","r":"d"},{"k":"A34u","n":34,"s":"A","gr":"","en":"","c":"σ0","p":"D4","g":21.0,"nu":"λδ","r":"u"},{"k":"A34d","n":34,"s":"A","gr":"","en":"","c":"σ0m","p":"D4","g":21.0,"nu":"λδ","r":"d"},{"k":"A36u","n":36,"s":"A","gr":"","en":"","c":"σ0m","p":"D♯4","g":22.0,"nu":"λϛ","r":"u"},{"k":"A36d","n":36,"s":"A","gr":"","en":"","c":"σ0","p":"D♯4","g":22.0,"nu":"λϛ","r":"d"},{"k":"A38u","n":38,"s":"A","gr":"","en":"","c":"λ!1m","p":"E4","g":23.0,"nu":"λη","r":"u"},{"k":"A38d","n":38,"s":"A","gr":"","en":"","c":"λ!3","p":"E4","g":23.0,"nu":"λη","r":"d"},{"k":"A40u","n":40,"s":"A","gr":"","en":"","c":"ο_3","p":"F4","g":24.0,"nu":"μ","r":"u"},{"k":"A40d","n":40,"s":"A","gr":"","en":"","c":"ο_1","p":"F4","g":24.0,"nu":"μ","r":"d"},{"k":"A42u","n":42,"s":"A","gr":"","en":"","c":"ψ3","p":"F♯4","g":25.0,"nu":"μβ","r":"u"},{"k":"A42d","n":42,"s":"A","gr":"","en":"","c":"ψ1","p":"F♯4","g":25.0,"nu":"μβ","r":"d"},{"k":"A44u","n":44,"s":"A","gr":"","en":"","c":"υ!v","p":"G4","g":26.0,"nu":"μδ","r":"u"},{"k":"A44d","n":44,"s":"A","gr":"","en":"","c":"υ!0","p":"G4","g":26.0,"nu":"μδ","r":"d"},{"k":"A46u","n":46,"s":"A","gr":"","en":"","c":"ο^!_0","p":"G♯4","g":27.0,"nu":"μϛ","r":"u"},{"k":"A46d","n":46,"s":"A","gr":"","en":"","c":"ο^!_2","p":"G♯4","g":27.0,"nu":"μϛ","r":"d"}]</script>
+<script>
+/* ===== Block letters, small where the letter allows and larger where it needs room (ζ μ ν φ ψ ω): a list of strokes, every stroke a list of cells (x right, y down) ===== */
+const ln=(x0,y0,x1,y1)=>{const o=[],dx=Math.sign(x1-x0),dy=Math.sign(y1-y0),n=Math.max(Math.abs(x1-x0),Math.abs(y1-y0));for(let i=0;i<=n;i++)o.push([x0+dx*i,y0+dy*i]);return o;};
+const LETTERS='αβγδεζηθικλμνξοπρστυφχψω';
+const BOX={'α':[3,4],'β':[3,5],'γ':[2,3],'δ':[3,3],'ε':[2,5],'ζ':[4,4],'η':[3,3],'θ':[3,5],'ι':[1,4],'κ':[3,3],'λ':[3,2],'μ':[5,4],'ν':[4,4],'ξ':[2,5],'ο':[3,4],'π':[3,2],'ρ':[3,4],'σ':[2,4],'τ':[3,2],'υ':[3,3],'φ':[5,5],'χ':[3,3],'ψ':[5,4],'ω':[5,5]};
+const P_FORM=[ln(0,3,0,0),[[1,0],[2,1],[1,2]]];              // stem and bow: ῥῶ, and the half-phi the tables draw
+const FORMS={
+ 'α':[[[1,0],[0,1],[0,2],[0,3]],[[1,0],[2,1],[2,2],[2,3]],ln(0,2,2,2)],
+ 'β':[ln(0,0,0,4),[[1,0],[2,1],[1,2]],[[1,2],[2,3],[1,4]]],
+ 'β#':[ln(0,0,0,4),[[1,0],[2,0],[2,1],[2,2],[1,2]],[[1,2],[2,2],[2,3],[2,4],[1,4]]],
+ 'β^':[ln(0,0,0,4),[[1,0],[2,1],[1,2]],[[2,3],[2,4]]],                 // V23: the lower bow open
+ 'β#^':[ln(0,0,0,4),[[1,0],[2,0],[2,1],[2,2],[1,2]],[[2,3],[2,4]]],
+ 'γ':[ln(0,2,0,0),ln(0,0,1,0)],
+ '2γ':[ln(0,3,0,0),ln(0,0,1,0),ln(0,2,1,2)],                           // δίγαμμα
+ 'δ':[[[1,0],[0,1],[0,2]],[[1,0],[2,1],[2,2]],ln(0,2,2,2)],
+ '½δ':[[[1,0],[0,1],[0,2]],[[1,0],[2,1]],ln(0,2,1,2)],                 // ἡμίδελτα as the tables draw it: a Δ with a gap
+ 'ε':[[[1,0],[0,1],[0,2],[0,3],[1,4]],ln(0,2,1,2)],
+ 'ε#':[ln(1,0,0,0),ln(0,0,0,4),ln(0,4,1,4),ln(0,2,1,2)],
+ 'ζ':[ln(0,0,3,0),ln(3,0,0,3),ln(0,3,3,3)],
+ 'η':[ln(0,0,0,2),ln(2,0,2,2),ln(0,1,2,1)],
+ 'η^':[ln(0,0,0,2),ln(0,1,2,1),ln(2,1,2,2)],                           // I13: the h-form
+ 'θ':[ln(2,1,2,3),[[1,4]],ln(0,3,0,1),[[1,0]],ln(0,2,2,2)],
+ 'θ#':[ln(2,0,2,4),ln(2,4,0,4),ln(0,4,0,0),ln(0,0,2,0),ln(0,2,2,2)],
+ 'ι':[ln(0,0,0,3)],
+ 'κ':[ln(0,0,0,2),[[2,0],[1,1]],[[1,1],[2,2]]],
+ 'λ':[[[1,0],[0,1]],[[1,0],[2,1]]],
+ 'μ':[ln(0,3,0,0),[[0,0],[1,1],[2,2]],[[2,2],[3,1],[4,0]],ln(4,0,4,3)],
+ '½μ(':[ln(0,3,0,0),[[0,0],[1,1],[2,2]],[[2,2],[3,1],[4,0]]],          // ἡμίμυ: a Μ without a leg
+ 'ν':[ln(0,3,0,0),ln(0,0,3,3),ln(3,3,3,0)],
+ 'ξ':[ln(0,0,1,0),ln(0,2,1,2),ln(0,4,1,4)],
+ '2ξ':[ln(0,0,1,0),[[1,1]],ln(0,2,1,2),[[0,3]],ln(0,4,1,4)],           // a zigzag of two Ζ-strokes
+ 'ο':[ln(2,1,2,2),[[1,3]],ln(0,2,0,1),[[1,0]]],
+ 'ο#':[ln(2,0,2,3),ln(2,3,0,3),ln(0,3,0,0),ln(0,0,2,0)],
+ 'π':[ln(0,1,0,0),ln(0,0,2,0),ln(2,0,2,1)],
+ '2π':[ln(0,3,0,0),ln(0,0,2,0),ln(2,0,2,3),ln(0,2,2,2)],
+ 'ρ':P_FORM,
+ 'ρ#':[ln(0,3,0,0),[[1,0],[2,0],[2,1],[2,2],[1,2]]],
+ '½φ':P_FORM,
+ '½φ#':[ln(0,3,0,0),[[1,0],[2,0],[2,1],[2,2],[1,2]]],
+ 'σ':[[[1,0],[0,1],[0,2],[1,3]]],
+ 'σ#':[ln(1,0,0,0),ln(0,0,0,3),ln(0,3,1,3)],
+ '2σ':[[[1,0],[0,1],[1,2]],[[1,2],[0,3],[1,4]]],
+ '2σ#':[ln(1,0,0,0),ln(0,0,0,4),ln(0,2,1,2),ln(0,4,1,4)],
+ 'τ':[ln(0,0,2,0),ln(1,0,1,1)],
+ 'υ':[[[0,0],[1,1]],[[2,0],[1,1]],ln(1,1,1,2)],
+ 'φ':[[[4,2]],[[3,3],[2,3],[1,3]],[[0,2]],[[1,1],[2,1],[3,1]],ln(2,0,2,4)],               // a ring with the stem through it
+ 'φ#':[ln(4,1,4,3),ln(4,3,0,3),ln(0,3,0,1),ln(0,1,4,1),ln(2,0,2,4)],
+ 'χ':[ln(0,0,2,2),ln(2,0,0,2)],
+ 'ψ':[[[0,0],[0,1],[1,2],[2,2],[3,2],[4,1],[4,0]],ln(2,0,2,2),ln(2,2,2,3)],              // the stem in two parts: without the lower one, turned over, it is the half-theta of V17
+ 'ψ#':[[...ln(0,0,0,2),...ln(1,2,3,2),...ln(4,2,4,0)],ln(2,0,2,2),ln(2,2,2,3)],
+ 'ω':[[[1,4],[0,4]],[[1,4],[1,3],[0,2],[0,1],[1,0],[2,0],[3,0],[4,1],[4,2],[3,3],[3,4]],[[3,4],[4,4]]],
+ 'ω#':[ln(0,4,1,4),ln(1,4,1,0),ln(1,0,3,0),ln(3,0,3,4),ln(3,4,4,4)]
+};
+const HAS_SQ=b=>!!FORMS[b+'#'];
+const HAS_DBL=b=>!!FORMS['2'+b];                         // Alypius doubles γ ξ π σ and no other letter
+const E0={'ο':0,'ο#':0};                                 // the stroke plain ἐλλειπές leaves out, where it is not the last one drawn
+const SIDES=['(',')','⊓','⊔'];
+
+const cellKey=c=>c[0]+','+c[1];
+function union(S){const m=new Map();S.forEach(s=>s.forEach(c=>m.set(cellKey(c),c)));return [...m.values()];}
+function clip(S,side,b){
+  const mx=(BOX[b][0]-1)/2, my=(BOX[b][1]-1)/2, ok=side==='('?c=>c[0]<=mx:side===')'?c=>c[0]>=mx:side==='⊓'?c=>c[1]<=my:c=>c[1]>=my;
+  return S.map(s=>s.filter(ok));
+}
+/* the form before it is turned: st = {b, sq, mult:''|'½'|'2', side, ell:''|'^'|'a'…}; the added lines take no cells */
+function strokesOf(st){
+  const q=st.sq&&HAS_SQ(st.b)?'#':'';
+  if(st.mult==='2'&&HAS_DBL(st.b)) return FORMS['2'+st.b+q]||FORMS['2'+st.b];
+  if(st.mult==='½'){
+    if(st.b==='δ'&&!st.side) return FORMS['½δ'];
+    if(st.b==='φ'&&!st.side) return FORMS['½φ'+q];
+    if(st.b==='μ'&&(st.side==='('||st.side===')')) return st.side==='('?FORMS['½μ(']:FORMS['½μ('].map(s=>s.map(c=>[4-c[0],c[1]]));
+    return clip(FORMS[st.b+q],st.side||(BOX[st.b][0]>1?'(':'⊓'),st.b);
+  }
+  return FORMS[st.b+q];
+}
+/* the stroke plain ἐλλειπές leaves out: Alypius' own form where he has one (η, β), otherwise the last stroke drawn; -1 = a drawn form, -2 = the end of a letter of one stroke */
+function plainIndex(S,st){
+  const q=st.sq&&HAS_SQ(st.b)?'#':'', live=S.map((x,i)=>x.length?i:-1).filter(i=>i>=0);
+  if(!st.mult&&FORMS[st.b+q+'^']) return -1;
+  if(live.length<2) return -2;
+  return (!st.mult&&E0[st.b+q]!==undefined)?E0[st.b+q]:live[live.length-1];
+}
+function cellsOf(st){
+  let S=strokesOf(st);
+  if(st.ell==='^'){ const i=plainIndex(S,st), q=st.sq&&HAS_SQ(st.b)?'#':'';
+    if(i===-1) S=FORMS[st.b+q+'^'];
+    else if(i===-2){ const x=S.find(x=>x.length)||[], cut=Math.max(1,Math.ceil(x.length/4)); S=x.length>1?[x.slice(0,x.length-cut)]:S; }
+    else S=S.filter((_,k)=>k!==i); }
+  else if(st.ell){ const i=st.ell.charCodeAt(0)-97; if(i<S.length) S=S.filter((_,k)=>k!==i); }
+  return union(S);
+}
+/* how many pieces a figure is in (squares that touch at a corner hold together), and how small the smallest is */
+function pieces(C){ const S=new Map(C.map(c=>[cellKey(c),c])); let n=0, min=1e9;
+  for(const c of C){ if(!S.has(cellKey(c))) continue; n++; let size=0; const q=[c]; S.delete(cellKey(c));
+    while(q.length){ const [x,y]=q.pop(); size++; for(let dx=-1;dx<=1;dx++) for(let dy=-1;dy<=1;dy++){ const k=(x+dx)+','+(y+dy); if(S.has(k)){ q.push(S.get(k)); S.delete(k); } } }
+    min=Math.min(min,size); }
+  return {n,min}; }
+let SIGN_FIGS=null; function knownFigures(set){ SIGN_FIGS=set; }
+function isSign(C){ if(!SIGN_FIGS||!C.length) return false; for(let k=0;k<4;k++) for(const m of [0,1]) if(SIGN_FIGS.has(canon(turn(C,k,m).cells))) return true; return false; }
+/* a half or a missing stroke is offered only if something sensible is left: more than one square, in no more pieces than before, none of them a lone square,
+   and for a missing stroke at least half of the letter. What is left may come apart, or be less than half, if it is itself a sign (ει τετράγωνον without its upright is ξῖ). */
+function sane(C,before,stroke){ if(C.length<2) return false; const p=pieces(C); if(p.min<2) return false; if(isSign(C)) return true;
+  if(p.n>pieces(before).n) return false; return !stroke||C.length*2>=before.length; }
+/* which missing strokes give a new figure: plain first, then one stroke at a time */
+function ellOptions(st){
+  const base={...st,ell:''}, S=strokesOf(base), before=union(S), seen=new Set([figKey(before)]), out=[];
+  const tryOne=e=>{ const C=cellsOf({...st,ell:e}); if(!sane(C,before,true)) return; const k=figKey(C); if(seen.has(k)) return; seen.add(k); out.push(e); };
+  tryOne('^'); if(S.filter(x=>x.length).length>1) S.forEach((x,i)=>{ if(x.length) tryOne(String.fromCharCode(97+i)); });
+  return out;
+}
+function halfOptions(st){
+  const out=[], seen=new Set(), whole=cellsOf({...st,mult:'',side:'',ell:''}), wk=figKey(whole);
+  const cand=(st.b==='δ'||st.b==='φ')?['',...SIDES]:SIDES;
+  cand.forEach(sd=>{ const C=cellsOf({...st,mult:'½',side:sd,ell:''}); if(!sane(C,whole,false)) return; const k=figKey(C); if(k===wk||seen.has(k)) return; seen.add(k); out.push(sd); });
+  return out;
+}
+/* what the strokes are called, in the order they are drawn, so that the page can say which one is missing */
+const NAMES={
+ 'α':['left leg','right leg','crossbar'],'β':['upright','upper bow','lower bow'],'γ':['upright','bar'],'2γ':['upright','top bar','middle bar'],'δ':['left side','right side','base'],
+ 'ε':['curve','bar'],'ε#':['top bar','upright','bottom bar','middle bar'],'ζ':['top bar','diagonal','bottom bar'],'η':['left upright','right upright','bar'],
+ 'θ':['right side','bottom','left side','top','bar'],'ι':['stroke'],'κ':['upright','upper arm','lower arm'],'λ':['left leg','right leg'],'μ':['left leg','first slant','second slant','right leg'],
+ 'ν':['left upright','diagonal','right upright'],'ξ':['top bar','middle bar','bottom bar'],'2ξ':['top bar','upper link','middle bar','lower link','bottom bar'],'ο':['right side','bottom','left side','top'],
+ 'π':['left leg','top bar','right leg'],'2π':['left leg','top bar','right leg','middle bar'],'ρ':['upright','bow'],'½φ':['upright','bow'],'σ':['curve'],'σ#':['top bar','back','bottom bar'],
+ '2σ':['upper curve','lower curve'],'2σ#':['top bar','upright','middle bar','bottom bar'],'τ':['bar','stem'],'υ':['left arm','right arm','stem'],
+ 'φ':['right side of the ring','bottom of the ring','left side of the ring','top of the ring','stem'],'χ':['falling stroke','rising stroke'],'ψ':['bowl','upper stem','lower stem'],
+ 'ω':['left foot','arch','right foot'],'ω#':['left foot','left leg','top','right leg','right foot']
+};
+const PLAIN_NOTE={'η':'without the upper half of its right upright, as Alypius’ sign is drawn','β':'its lower bow open, as Alypius’ sign is drawn'};
+const TABLE_HALF=['α(','α)','θ(','μ(','μ)'];                  // halves that Alypius has as signs: ἡμίαλφα and ἡμίμυ left and right, ἡμιθῆτα
+const SIDE_NOTE={'':'the half-letter of the tables','(':'left half',')':'right half','⊓':'upper half','⊔':'lower half'};
+function whatOf(st){ const out=[], q=st.sq&&HAS_SQ(st.b)?'#':'';
+  if(st.mult==='½') out.push(SIDE_NOTE[st.side]+(TABLE_HALF.includes(st.b+st.side)?', a half-letter of the tables':''));
+  if(st.ell){ const S=strokesOf({...st,ell:''}), i=st.ell==='^'?plainIndex(S,st):st.ell.charCodeAt(0)-97;
+    const key=st.mult==='2'?(NAMES['2'+st.b+q]?'2'+st.b+q:'2'+st.b):(st.mult==='½'&&!st.side&&st.b==='φ')?'½φ':st.b+q, names=NAMES[key]||NAMES[st.b];
+    out.push(i===-1?PLAIN_NOTE[st.b]:i===-2?'without its end':'without the '+(names[i]||'stroke')); }
+  return out; }
+const figKey=C=>norm(C).cells.map(cellKey).sort().join(' ');
+function norm(C){ const x0=Math.min(...C.map(c=>c[0])), y0=Math.min(...C.map(c=>c[1])); const cells=C.map(c=>[c[0]-x0,c[1]-y0]); return {cells,w:Math.max(...cells.map(c=>c[0]))+1,h:Math.max(...cells.map(c=>c[1]))+1}; }
+/* k quarter turns anticlockwise, then the mirror image left for right: the order of the workbench's codes */
+function turn(C,k,m){
+  let n=norm(C);
+  for(let i=0;i<k;i++){ const w=n.w; n=norm(n.cells.map(([x,y])=>[y,w-1-x])); }
+  if(m){ const w=n.w; n=norm(n.cells.map(([x,y])=>[w-1-x,y])); }
+  return n;
+}
+/* the cells a letter encloses (the inside of ο, θ, δ …): they count as filled once the letter is set down */
+function counters(cells,w,h){
+  const full=new Set(cells.map(cellKey)), seen=new Set(), q=[];
+  const push=(x,y)=>{ const k=x+','+y; if(x<-1||y<-1||x>w||y>h||full.has(k)||seen.has(k)) return; seen.add(k); q.push([x,y]); };
+  push(-1,-1); while(q.length){ const [x,y]=q.pop(); push(x+1,y); push(x-1,y); push(x,y+1); push(x,y-1); }
+  const out=[]; for(let y=0;y<h;y++) for(let x=0;x<w;x++){ const k=x+','+y; if(!full.has(k)&&!seen.has(k)) out.push([x,y]); }
+  return out;
+}
+/* ===== the figure, proportions set aside =====
+   Repeated rows and columns count once. A run of single cells keeps its length (one cell, or more than one) only where the figure bends there,
+   that is, where its neighbour touches it cornerwise and not squarely: so Ϲ is not <, and Υ is not V, while a Τ is a Τ whatever the length of its stem.
+   A straight bar is told apart only by whether it stands or lies. */
+function canon(C){
+  const n=norm(C); let rows=[]; for(let y=0;y<n.h;y++) rows.push(Array(n.w).fill('.'));
+  n.cells.forEach(([x,y])=>rows[y][x]='X'); rows=rows.map(r=>r.join(''));
+  const one=r=>r.split('X').length===2;
+  const slash=R=>{ if(R.length<3||!R.every(one)) return ''; const xs=R.map(r=>r.indexOf('X')); let up=true,dn=true; for(let i=1;i<xs.length;i++){ if(xs[i]>xs[i-1]) up=false; if(xs[i]<xs[i-1]) dn=false; } if(up&&dn) return ''; return up?'/':dn?'\\':''; };
+  const tr=R=>R[0].split('').map((_,x)=>R.map(r=>r[x]).join(''));
+  const s1=slash(rows); if(s1) return s1;
+  const s2=slash(tr(rows)); if(s2) return s2==='/'?'/':'\\';       // one cell in every column: a flat slant, the same two directions
+  const bends=(R,i,j)=>{ const c=R[i].indexOf('X'); return [R[i-1],R[j+1]].some(nb=>nb&&nb[c]!=='X'&&(nb[c-1]==='X'||nb[c+1]==='X')); };
+  const squeeze=R=>{ const out=[]; for(let i=0;i<R.length;){ let j=i; while(j+1<R.length&&R[j+1]===R[i]) j++; const keep=one(R[i])&&bends(R,i,j)?Math.min(j-i+1,2):1; for(let k=0;k<keep;k++) out.push(R[i]); i=j+1; } return out; };
+  for(let g=0;g<8;g++){ const a=squeeze(rows), b=tr(squeeze(tr(a))); if(b.join('/')===rows.join('/')) break; rows=b; }
+  const key=rows.join('/');
+  return key==='X'?key+'|'+(n.h>n.w?'tall':n.w>n.h?'wide':'even'):key;
+}
+/* ===== sign codes of the workbench catalogue, as far as this page can build them ===== */
+function parseCode(code){
+  let s=code.replace(/[?′]/g,''); if(s==='/'||s==='\\') return {slash:s};
+  const m=s.match(/^(-)?(2|½)?([α-ω])([()⊓⊔])?([\^#_]*)([0-3v])?(m)?$/); if(!m) return null;
+  const st={b:m[3],sq:m[5].includes('#'),mult:m[2]||'',side:m[4]||'',ell:m[5].includes('^')?'^':''};
+  let k=m[6]==='v'?2:+(m[6]||0), mm=(m[6]==='v'?1:0)^(m[7]?1:0)^(m[1]?1:0);
+  if(st.mult==='½'&&!st.side&&st.b==='μ') st.side='(';
+  return {st,k,m:mm,line:m[5].includes('_')};
+}
+const lineDir=(k,m)=>m&&(k===1||k===3)?4-k:k;              // which way a line below points once the letter is turned: 0 down, 1 right, 2 up, 3 left
+function signTable(signs){                               // canonical figure → the signs that have it
+  const T=new Map(), lost=[];
+  signs.forEach(s=>{ const p=parseCode(s.c); let key=null; if(p&&p.slash) key=p.slash; else if(p){ const C=cellsOf(p.st); if(C.length) key=canon(turn(C,p.k,p.m).cells); }
+    if(key===null){ lost.push(s.k); return; } s.fig=key; s.l=p.line?1:0; if(p.line) s.ld=lineDir(p.k,p.m); if(!T.has(key)) T.set(key,[]); T.get(key).push(s); });
+  return {T,lost};
+}
+function codeOf(st,k,m){ return (st.mult||'')+st.b+(st.mult==='½'&&st.side?st.side:'')+(st.ell?(st.ell==='^'?'^':'^'+st.ell):'')+(st.sq&&HAS_SQ(st.b)?'#':'')+(st.line?'_':'')+k+(m?'m':'')+(st.stroke?'-':'')+(st.prime?'′':''); }
+</script>
+<script>
+/* ===== the game ===== */
+(()=>{
+const $=id=>document.getElementById(id);
+const SIGNS=JSON.parse($('signs').textContent), TABLE=signTable(SIGNS).T; knownFigures(new Set(TABLE.keys()));
+const COLS_OK=[10,12,14,16,18], ROWS_OK=[22,26,30,34], REST_OK=[0,1000,1500,2000], LOCK_MS=520, MAX_RESETS=14, KICKS=[[0,0],[-1,0],[1,0],[-2,0],[2,0],[0,-1],[-1,-1],[1,-1],[0,-2],[0,-3]];
+let COLS=14, ROWS=30;
+const BASE=b=>({b,sq:false,mult:'',side:'',ell:'',k:0,m:0,line:false,stroke:false,prime:false});
+/* A sign's grid value v counts semitones above F2 in the Hypolydian-natural transcription. The genus moves the second and third sign of a triplet (the sounds of the workbench's tables);
+   the Lydian-natural transcription names and sounds everything a fourth lower. Names are spelled as the workbench's catalogue spells them: sharps, and flats below its F. */
+const SHARP=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'], FLAT={'D♯':'E♭','A♯':'B♭'}, GENUS={enh:[0,0,0],chr:[0,.5,1],dia:[0,.5,0]};
+const fourth=()=>P.conv==='ln'?-5:0;
+function spell(v){ const q=Math.floor(v), m=41+q+fourth(), n=SHARP[((m%12)+12)%12]; return (v<-1&&FLAT[n]||n)+(Math.floor(m/12)-1)+(v>q?'↑':''); }
+function tuned(s,chr){ const v=s.g+(s.s==='A'?0:chr?1:GENUS[P.genus][s.t||0]); return {...s,g:v+fourth(),p:spell(v),chr:chr?1:0}; }
+/* the signs a figure answers to, given the three added lines */
+function signsFor(p){ const L=(TABLE.get(p.fig)||[]).filter(s=>P.kinds.includes(s.s));
+  if(p.stroke) return (p.line||p.prime)?[]:L.filter(s=>s.x&&!s.o&&!s.l).map(s=>tuned(s,true));
+  if(p.line) return p.prime?[]:L.filter(s=>s.l&&s.ld===lineDir(p.k,p.m)).map(s=>tuned(s));                    // ου with its line: the line must point the way the sign's does
+  return L.filter(s=>!s.l&&!!s.o===!!p.prime).map(s=>tuned(s)); }
+function turnedSigns(p){ const C=cellsOf(p), out=new Map(); for(let k=0;k<4;k++) for(const m of [0,1]){ if(k===p.k&&m===p.m) continue; signsFor({...p,k,m,fig:canon(turn(C,k,m).cells)}).forEach(s=>out.set(s.k,s)); } return [...out.keys()]; }
+function derive(p){ const t=turn(cellsOf(p),p.k,p.m); p.cells=t.cells; p.w=t.w; p.h=t.h; p.ctr=counters(t.cells,t.w,t.h); p.fig=canon(t.cells); p.signs=signsFor(p); p.rest=p.fig===REST&&!p.line&&!p.stroke&&!p.prime; return p; }
+const REST=canon(turn(cellsOf(BASE('σ')),3,0).cells);          // the round arch, open below: the λεῖμμα
+const stateOf=p=>({b:p.b,sq:p.sq,mult:p.mult,side:p.side,ell:p.ell,k:p.k,m:p.m,line:p.line,stroke:p.stroke,prime:p.prime});
+
+/* which signs can be built at all on this page: every figure the keys can make */
+const FIGS=new Set();
+for(const b of LETTERS) for(const sq of (HAS_SQ(b)?[false,true]:[false])){
+  const b0={...BASE(b),sq}, bases=[b0]; if(HAS_DBL(b)) bases.push({...b0,mult:'2'}); halfOptions(b0).forEach(sd=>bases.push({...b0,mult:'½',side:sd}));
+  for(const base of bases) for(const ell of ['',...ellOptions(base)]){ const C=cellsOf({...base,ell}); if(!C.length) continue; for(let k=0;k<4;k++) for(const m of [0,1]) FIGS.add(canon(turn(C,k,m).cells)); } }
+const CAN=new Set(SIGNS.filter(s=>s.fig&&FIGS.has(s.fig)).map(s=>s.k));
+
+/* ---------- what the viewer keeps in this browser: settings, the signs set down so far, the best score ---------- */
+const store={ get(k,d){ try{ const v=localStorage.getItem('tetragonon:'+k); return v===null?d:JSON.parse(v); }catch(e){ return d; } }, set(k,v){ try{ localStorage.setItem('tetragonon:'+k,JSON.stringify(v)); }catch(e){} } };
+const FOUND=new Set(store.get('found',[]).filter(k=>CAN.has(k)));
+let best=store.get('best',0)|0;
+const ACTIONS=[['left','Left',''],['right','Right',''],['down','Down',''],['drop','Drop',''],['turn','Turn','a quarter, anticlockwise'],['back','Turn back',''],['hold','Hold',''],
+  ['half','Half','ἡμι-'],['ell','Broken','ἐλλειπές'],['square','Square','τετράγωνον'],['double','Double','διπλοῦν'],
+  ['mirror','Mirror','ἀπεστραμμένον'],['line','Line below','κάτω γραμμὴν ἔχον'],['stroke','Stroke','γραμμὴν ἔχον'],['prime','Octave mark','ἐπὶ τὴν ὀξύτητα'],['pause','Pause','']];
+const KEYS0={left:'ArrowLeft',right:'ArrowRight',down:'ArrowDown',drop:'Enter',turn:'ArrowUp',back:'KeyW',hold:'Space',half:'KeyA',ell:'KeyS',square:'KeyD',double:'KeyF',mirror:'KeyZ',line:'KeyX',stroke:'KeyC',prime:'KeyV',pause:'KeyP'};
+const P=(()=>{ const s=store.get('prefs',{})||{}, keys={...KEYS0}; if(s.keys) for(const [a] of ACTIONS) if(a in s.keys) keys[a]=s.keys[a]||'';
+  if(!s.kv&&keys.hold==='KeyQ'&&keys.drop==='Space'){ keys.hold='Space'; keys.drop='Enter'; }          // the first defaults, never changed by the viewer, follow the new ones
+  return {keys,both:['both','V','I','A'].includes(s.both)?s.both:'both',kv:2,cols:COLS_OK.includes(s.cols)?s.cols:14,rows:ROWS_OK.includes(s.rows)?s.rows:30,names:s.names==='grc'?'grc':'en',rest:REST_OK.includes(s.rest)?s.rest:1500,row:['u','d','both'].includes(s.row)?s.row:'u',genus:['enh','chr','dia'].includes(s.genus)?s.genus:'enh',conv:s.conv==='ln'?'ln':'hl',kinds:typeof s.kinds==='string'&&/^V?I?A?$/.test(s.kinds)&&s.kinds?s.kinds:'VI'}; })();
+const savePrefs=()=>store.set('prefs',P);
+const keyName=c=>!c?'none':/^Key[A-Z]$/.test(c)?c.slice(3):/^Digit\d$/.test(c)?c.slice(5):({ArrowLeft:'←',ArrowRight:'→',ArrowUp:'↑',ArrowDown:'↓',Space:'Space',ShiftLeft:'L Shift',ShiftRight:'R Shift',ControlLeft:'L Ctrl',ControlRight:'R Ctrl',Semicolon:';',Comma:',',Period:'.',Slash:'/',Quote:'’',BracketLeft:'[',BracketRight:']',Minus:'-',Equal:'=',Backquote:'`',Backslash:'\\',Backspace:'⌫'}[c]||c);
+
+/* ---------- sound: a small choir for the vocal signs, a plucked gut string for the instrumental, both in one room ---------- */
+let AC=null, OUT=null, WET=null, soundOn=true; const STRINGS=new Map();
+const hz=g=>440*Math.pow(2,(41+g-69)/12);                       // Bellermann's convention: grid 0 is F2
+function room(ctx){ const n=Math.floor(ctx.sampleRate*1.9), b=ctx.createBuffer(2,n,ctx.sampleRate);          // a plain decaying hiss stands in for the hall
+  for(let ch=0;ch<2;ch++){ const d=b.getChannelData(ch); let lp=0; for(let i=0;i<n;i++){ lp+=((Math.random()*2-1)-lp)*.35; d[i]=lp*Math.pow(1-i/n,2.6); } }
+  const c=ctx.createConvolver(); c.buffer=b; return c; }
+function ac(){ if(!soundOn) return null;
+  if(!AC){ try{ AC=new (window.AudioContext||window.webkitAudioContext)(); const lim=AC.createDynamicsCompressor(); OUT=AC.createGain(); OUT.gain.value=.9; OUT.connect(lim); lim.connect(AC.destination);
+      WET=room(AC); const w=AC.createGain(); w.gain.value=.55; WET.connect(w); w.connect(OUT); }catch(e){ AC=null; } }
+  if(AC&&AC.state==='suspended') AC.resume().catch(()=>{}); return AC; }
+/* one string, computed once for each pitch: a burst of noise goes round a delay as long as one period and loses a little each time (Karplus and Strong);
+   the burst is combed as if the string were plucked near a fifth of its length */
+function string(ctx,f){ const sr=ctx.sampleRate, n=Math.floor(sr*1.8), buf=ctx.createBuffer(1,n,sr), y=buf.getChannelData(0);
+  const D=sr/f-.5, N=Math.floor(D), fr=D-N, pl=Math.max(2,Math.round(sr/f*.21)), L=N+3, loss=Math.min(.9994,Math.pow(.001,1/(f*(f<200?2.6:f<500?2:1.5))));
+  const e=new Float32Array(L); let lp=0; for(let i=0;i<L;i++){ lp+=((Math.random()*2-1)-lp)*.6; e[i]=lp; } for(let i=L-1;i>=pl;i--) e[i]-=e[i-pl];
+  for(let i=0;i<n;i++){ if(i<L){ y[i]=e[i]; continue; } const a=y[i-N], b=y[i-N-1], c=y[i-N-2]; y[i]=loss*.5*((a+(b-a)*fr)+(b+(c-b)*fr)); }
+  let sq=0; const a0=Math.floor(sr*.03), a1=Math.floor(sr*.2); for(let i=a0;i<a1;i++) sq+=y[i]*y[i];                       // every string equally loud once it rings; the first burst is rounded off
+  const k=.25/Math.sqrt(sq/(a1-a0)+1e-12), fade=Math.floor(sr*.1); for(let i=0;i<n;i++) y[i]=Math.tanh(y[i]*k)*(i>n-fade?(n-i)/fade:1);
+  return buf; }
+function lyre(ctx,out,wet,g,t0,vol){ const f=hz(g), key=Math.round(g*2); let b=ctx===AC?STRINGS.get(key):null; if(!b){ b=string(ctx,f); if(ctx===AC) STRINGS.set(key,b); }
+  const s=ctx.createBufferSource(), a=ctx.createGain(), body=ctx.createBiquadFilter(), lp=ctx.createBiquadFilter(); s.buffer=b; a.gain.value=vol;
+  body.type='peaking'; body.frequency.value=290; body.Q.value=1.1; body.gain.value=4; lp.type='lowpass'; lp.frequency.value=Math.min(9000,Math.max(2800,f*9));     // a small sound-box, and no steel in the string
+  s.connect(body); body.connect(lp); lp.connect(a); a.connect(out); if(wet){ const w=ctx.createGain(); w.gain.value=.25; a.connect(w); w.connect(wet); } s.start(t0); }
+/* four voices a few cents apart, each with its own slow tremble, through the three formants of an open "ah" */
+const VOWEL=[[700,4,1],[1150,6,.55],[2700,8,.2]];
+function choir(ctx,out,wet,g,t0,dur,v0){ const f=hz(g), vol=v0*Math.min(1,Math.pow(400/f,1.6)), mix=ctx.createGain(), sum=ctx.createGain(), env=ctx.createGain(), end=t0+dur+.45;
+  [-11,-4,3,9].forEach((cents,i)=>{ const o=ctx.createOscillator(), og=ctx.createGain(), l=ctx.createOscillator(), lg=ctx.createGain(), fi=f*Math.pow(2,cents/1200);
+    o.type='sawtooth'; o.frequency.setValueAtTime(fi*.99,t0); o.frequency.linearRampToValueAtTime(fi,t0+.09); l.frequency.value=4.6+i*.55; lg.gain.value=fi*.0045; l.connect(lg); lg.connect(o.frequency);
+    og.gain.value=.25; o.connect(og); og.connect(mix); o.start(t0); l.start(t0); o.stop(end); l.stop(end); });
+  VOWEL.forEach(([fc,q,gain])=>{ const bp=ctx.createBiquadFilter(), bg=ctx.createGain(); bp.type='bandpass'; bp.frequency.value=fc; bp.Q.value=q; bg.gain.value=gain; mix.connect(bp); bp.connect(bg); bg.connect(sum); });
+  const lp=ctx.createBiquadFilter(), lg=ctx.createGain(); lp.type='lowpass'; lp.frequency.value=Math.max(380,f*1.7); lg.gain.value=.4; mix.connect(lp); lp.connect(lg); lg.connect(sum);        // the note itself under the vowel
+  sum.connect(env); env.gain.setValueAtTime(.0001,t0); env.gain.linearRampToValueAtTime(vol,t0+.14); env.gain.setValueAtTime(vol,t0+Math.max(.16,dur)); env.gain.linearRampToValueAtTime(.0001,end-.02);
+  env.connect(out); if(wet){ const w=ctx.createGain(); w.gain.value=.5; env.connect(w); w.connect(wet); } }
+/* a reed pipe for Aristides' signs: saw and square together through two fixed resonances, nasal, speaking at once and held level */
+function aulos(ctx,out,wet,g,t0,dur,v0){ const f=hz(g), vol=v0*Math.min(1,Math.pow(220/f,.6)), mix=ctx.createGain(), hp=ctx.createBiquadFilter(), f1=ctx.createBiquadFilter(), f2=ctx.createBiquadFilter(), lp=ctx.createBiquadFilter(), env=ctx.createGain(), end=t0+dur+.08;
+  [['sawtooth',.6],['square',.4]].forEach(([type,amt])=>{ const o=ctx.createOscillator(), og=ctx.createGain(); o.type=type; og.gain.value=amt; o.frequency.setValueAtTime(f*1.012,t0); o.frequency.exponentialRampToValueAtTime(f,t0+.04); o.connect(og); og.connect(mix); o.start(t0); o.stop(end+.02); });      // the reed catches a little sharp
+  hp.type='highpass'; hp.frequency.value=Math.max(200,f*.85); f1.type='peaking'; f1.frequency.value=1250; f1.Q.value=2.2; f1.gain.value=13; f2.type='peaking'; f2.frequency.value=3000; f2.Q.value=3; f2.gain.value=8; lp.type='lowpass'; lp.frequency.value=5200;
+  mix.connect(hp); hp.connect(f1); f1.connect(f2); f2.connect(lp); lp.connect(env);
+  env.gain.setValueAtTime(.0001,t0); env.gain.linearRampToValueAtTime(vol,t0+.022); env.gain.setValueAtTime(vol*.92,t0+Math.max(.03,dur)); env.gain.linearRampToValueAtTime(.0001,end);
+  env.connect(out); if(wet){ const w=ctx.createGain(); w.gain.value=.3; env.connect(w); w.connect(wet); } }
+function knock(vol){ const a=ac(); if(!a) return; const t=a.currentTime, o=a.createOscillator(), g=a.createGain(); o.type='sine'; o.frequency.setValueAtTime(110,t); o.frequency.exponentialRampToValueAtTime(52,t+.09); g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(.001,t+.11); o.connect(g); g.connect(OUT); o.start(t); o.stop(t+.13); }
+/* which of a figure's signs are heard: only the notation the settings name, when the figure belongs to it and to another;
+   and of several signs of Aristides one alone unless the settings say all: the one in the row they name, and of several in that row the lowest numeral */
+function heard(signs){ let L=signs; const kinds=new Set(L.map(s=>s.s)); if(kinds.size>1&&P.both!=='both'&&kinds.has(P.both)) L=L.filter(s=>s.s===P.both);
+  const A=L.filter(s=>s.s==='A'); if(A.length>1&&P.row!=='both'){ const R=A.some(s=>s.r===P.row)?A.filter(s=>s.r===P.row):A, one=R.reduce((a,b)=>b.n<a.n?b:a); L=L.filter(s=>s.s!=='A'||s.k===one.k); } return L; }
+/* returns how many seconds from now its last note begins, or null if nothing sounds */
+function soundSigns(all,late,soft){ const a=ac(), signs=heard(all); if(!a||!signs.length) return null; const t=a.currentTime+.01+(late||0), q=soft||1, uniq=k=>[...new Set(signs.filter(s=>s.s===k).map(s=>s.g))];
+  const I=uniq('I'), V=uniq('V'), A=uniq('A').sort((x,y)=>x-y), step=.33;       // the pipe's notes one after the other, each ended before the next begins
+  I.forEach((g,i)=>lyre(a,OUT,WET,g,t+i*.05,.5*q)); V.forEach((g,i)=>choir(a,OUT,WET,g,t+.03+i*.05,.4,.55*q));
+  A.forEach((g,i)=>aulos(a,OUT,WET,g,t+.02+i*step,.23,.075*q));
+  return (late||0)+Math.max(I.length?(I.length-1)*.05:0,V.length?.03+(V.length-1)*.05:0,A.length?.02+(A.length-1)*step:0); }
+function soundRows(notes){ const a=ac(); if(!a) return; const t=a.currentTime+.02; notes.forEach((g,i)=>lyre(a,OUT,WET,g,t+i*.075,.4)); }
+
+/* ---------- state ---------- */
+let G=null, clearing=null, resting=null, acc=0, groundT=0, resets=0, soft=false, last=0, dragging=null;
+const live=()=>G&&G.started&&!G.paused&&!G.over&&!clearing&&!resting&&G.cur;
+function fresh(){ COLS=P.cols; ROWS=P.rows; return {cols:COLS,rows:ROWS,cls:Array(ROWS*COLS).fill(0),pid:Array(ROWS*COLS).fill(0),notes:{},nextPid:1,score:0,lines:0,level:1,bag:[],queue:[],hold:null,canHold:true,cur:null,over:false,started:false,paused:false,set:0}; }
+function draw1(){ if(!G.bag.length){ G.bag=[...LETTERS]; for(let i=G.bag.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [G.bag[i],G.bag[j]]=[G.bag[j],G.bag[i]]; } } return G.bag.pop(); }
+function hits(cells,x,y){ for(const [cx,cy] of cells){ const X=x+cx, Y=y+cy; if(X<0||X>=COLS||Y>=ROWS) return true; if(Y>=0&&G.cls[Y*COLS+X]) return true; } return false; }
+function place(b,late){ const p=derive(BASE(b)); p.x=Math.floor((COLS-p.w)/2); p.y=0; G.cur=p; acc=0; groundT=0; resets=0; if(hits(p.cells,p.x,p.y)){ G.cur=null; end(); return; } announce(true,late); }
+function next(late){ while(G.queue.length<2) G.queue.push(draw1()); const b=G.queue.shift(); G.queue.push(draw1()); G.canHold=true; place(b,late); }
+function touched(){ const p=G.cur; if(hits(p.cells,p.x,p.y+1)&&resets<MAX_RESETS){ groundT=0; resets++; } }
+function deny(){ knock(.12); const c=$('chart'); c.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&c.animate([{transform:'translateX(-2px)'},{transform:'translateX(2px)'},{transform:'none'}],{duration:90}); return false; }
+
+/* a change of form keeps the foot of the piece where it stands, and gives way sideways or upward if there is no room */
+function reform(mut){ if(!live()) return false; const p=G.cur, q=stateOf(p); if(mut(q)===false) return deny(); derive(q);
+  let x=Math.round(p.x+p.w/2-q.w/2), y=p.y+p.h-q.h; x=Math.max(0,Math.min(COLS-q.w,x));
+  for(const [dx,dy] of KICKS) if(!hits(q.cells,x+dx,y+dy)){ q.x=x+dx; q.y=y+dy; G.cur=q; touched(); announce(false); return true; }
+  return deny(); }
+function keepEll(q){ if(q.ell&&!ellOptions(q).includes(q.ell)) q.ell=''; }
+const ACT={
+  left(){ return live()&&shift(-1); }, right(){ return live()&&shift(1); },
+  down(){ if(!live()) return; if(fall()){ G.score++; acc=0; } },
+  drop(){ if(!live()) return; let n=0; while(fall()) n++; G.score+=2*n; lock(); },
+  turn(){ reform(q=>{ q.k=(q.k+(q.m?3:1))%4; }); }, back(){ reform(q=>{ q.k=(q.k+(q.m?1:3))%4; }); },
+  mirror(){ reform(q=>{ q.m^=1; }); },
+  square(){ reform(q=>{ if(!HAS_SQ(q.b)) return false; q.sq=!q.sq; keepEll(q); }); },
+  half(){ reform(q=>{ const o=halfOptions(q); if(!o.length) return false; const i=(q.mult==='½'?o.indexOf(q.side):-1)+1; if(i>=o.length){ q.mult=''; q.side=''; } else { q.mult='½'; q.side=o[i]; } keepEll(q); }); },
+  ell(){ reform(q=>{ const o=ellOptions(q); if(!o.length) return false; const i=o.indexOf(q.ell)+1; q.ell=i>=o.length?'':o[i]; }); },
+  double(){ reform(q=>{ if(!HAS_DBL(q.b)) return false; q.mult=q.mult==='2'?'':'2'; q.side=''; keepEll(q); }); },
+  line(){ reform(q=>{ q.line=!q.line; }); }, stroke(){ reform(q=>{ q.stroke=!q.stroke; }); }, prime(){ reform(q=>{ q.prime=!q.prime; }); },
+  hold(){ if(!live()) return; if(!G.canHold) return deny(); const b=G.cur.b, h=G.hold; G.hold=b; if(h) place(h); else next(); G.canHold=false; paint(); },
+  pause(){ if(!G.started||G.over) return; G.paused=!G.paused; veil(); }
+};
+function shift(dx){ const p=G.cur; if(hits(p.cells,p.x+dx,p.y)) return false; p.x+=dx; touched(); return true; }
+function fall(){ const p=G.cur; if(hits(p.cells,p.x,p.y+1)) return false; p.y++; groundT=0; return true; }
+
+/* A piece set down as a sign sounds, and so does a cleared row. The next letter then waits: P.rest after the last of those notes has begun. */
+function lock(){ const p=G.cur, id=G.nextPid++, cls=clsOf(p); let above=false, wait=null;
+  for(const [cx,cy] of p.cells){ const X=p.x+cx, Y=p.y+cy; if(Y<0){ above=true; continue; } G.cls[Y*COLS+X]=cls; G.pid[Y*COLS+X]=id; }
+  for(const [cx,cy] of p.ctr){ const X=p.x+cx, Y=p.y+cy; if(Y>=0&&!G.cls[Y*COLS+X]){ G.cls[Y*COLS+X]=5; G.pid[Y*COLS+X]=id; } }      // the inside of a closed letter counts as filled
+  G.notes[id]=[...new Set(heard(p.signs).map(s=>s.g))];
+  if(p.signs.length){ G.score+=10*p.signs.length*G.level; G.set++; const news=p.signs.filter(s=>!FOUND.has(s.k));
+    if(news.length){ news.forEach(s=>FOUND.add(s.k)); G.score+=100*news.length; store.set('found',[...FOUND]); toast('NEW SIGN · '+news.map(s=>s.k).join(' '),news[0].s.toLowerCase()); }
+    wait=soundSigns(p.signs); }
+  else if(p.rest) G.score+=5; else knock(.2);
+  G.cur=null; paint(); if(above) return end();
+  const full=[]; for(let y=0;y<ROWS;y++){ let ok=true; for(let x=0;x<COLS;x++) if(!G.cls[y*COLS+x]){ ok=false; break; } if(ok) full.push(y); }
+  if(full.length){ const ids=new Set(); full.forEach(y=>{ for(let x=0;x<COLS;x++) ids.add(G.pid[y*COLS+x]); });
+    const notes=[...new Set([...ids].flatMap(d=>G.notes[d]||[]))].sort((a,b)=>a-b).slice(0,16);
+    if(notes.length&&ac()){ const at=wait==null?0:wait+.3; setTimeout(()=>soundRows(notes),at*1000); wait=at+.02+(notes.length-1)*.075; }       // the row's notes after the piece's own
+    clearing={rows:full,t0:performance.now()}; }
+  if(wait!=null&&P.rest) resting={id,left:wait*1000+P.rest};
+  if(!clearing&&!resting) next(); }
+function settle(){ const rows=clearing.rows, n=rows.length; clearing=null;
+  const keep=[]; for(let y=0;y<ROWS;y++) if(!rows.includes(y)) keep.push(y);
+  const cls=Array(ROWS*COLS).fill(0), pid=Array(ROWS*COLS).fill(0); keep.forEach((y,i)=>{ const Y=ROWS-keep.length+i; for(let x=0;x<COLS;x++){ cls[Y*COLS+x]=G.cls[y*COLS+x]; pid[Y*COLS+x]=G.pid[y*COLS+x]; } });
+  G.cls=cls; G.pid=pid; const alive=new Set(pid); Object.keys(G.notes).forEach(k=>{ if(!alive.has(+k)) delete G.notes[k]; });
+  G.lines+=n; G.score+=[0,100,300,500,800,1200][Math.min(n,5)]*G.level; G.level=1+Math.floor(G.lines/5);
+  if(n>=4) toast(n>=5?'ΠΕΝΤΑΧΟΡΔΟΝ':'ΤΕΤΡΑΧΟΡΔΟΝ',''); if(!resting) next(); }
+function end(){ G.over=true; resting=null; if(G.score>best){ best=G.score; store.set('best',best); } paint(); veil(); }
+function again(){ clearing=null; resting=null; G=fresh(); G.started=true; fit(); veil(); next(); }
+
+/* ---------- reading column ---------- */
+const SIDEW={'':'','(':' ἀριστερόν',')':' δεξιόν','⊓':' ἀνώτερον*','⊔':' κατώτερον*'};       // upper and lower are the workbench's coined words, hence the star
+const OPW=q=>[q.mult==='½'?'ἡμι-'+SIDEW[q.side]:'',q.mult==='2'?(q.b==='γ'?'δίγαμμα':'διπλοῦν'):'',q.sq&&HAS_SQ(q.b)?'τετράγωνον':'',q.ell?'ἐλλειπές':'',q.m?'ἀπεστραμμένον':'',q.line?'κάτω γραμμὴν ἔχον':'',q.stroke?'γραμμὴν ἔχον':'',q.prime?'ἐπὶ τὴν ὀξύτητα':''].filter(Boolean).join(' · ');
+function esc(s){ return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function announce(spawned,late){ const p=G.cur; if(!p) return;
+  $('rCode').textContent=codeOf(p,p.k,p.m); $('rOps').textContent=OPW(p); $('rWhat').textContent=whatOf(p).join(' · ');
+  const none=p.rest?'<span lang="grc" class="gr">λεῖμμα</span>the rest: silence':p.stroke&&(TABLE.get(p.fig)||[]).length?'No sign has this figure with a stroke.':p.prime&&(TABLE.get(p.fig)||[]).length?'No sign has this figure with the octave mark.':'No sign has this figure.';
+  const alt=p.signs.length||p.rest?[]:turnedSigns(p), hint=alt.length?` Turned or mirrored it is ${alt.slice(0,4).join(', ')}${alt.length>4?' …':''}.`:'';
+  const on=new Set(heard(p.signs).map(s=>s.k)), off=s=>on.has(s.k)?'':' off';
+  const line=s=>s.s==='A'?`<li class="a${off(s)}"><em>${esc(s.p)}</em><b>${s.k}</b><small>Aristides 1.7 · numeral <span class="gr" lang="grc">${esc(s.nu)}</span> (${s.n}), ${s.r==='u'?'upper':'lower'} row</small></li>`
+    :`<li class="${s.s==='V'?'v':'i'}${off(s)}"><em>${esc(s.p)}</em><b>${s.k}</b><span lang="grc">${esc(s.gr||s.en||'no name transmitted')}${s.chr?' γραμμὴν ἔχον':''}${s.k==='I24'?' (transmitted)':''}</span>${s.chr?'<small>Lydian chromatic</small>':''}</li>`;
+  $('rSigns').innerHTML=p.signs.length?p.signs.map(line).join(''):`<li class="none">${none}${hint}</li>`;
+  document.querySelectorAll('.cells i.now').forEach(e=>e.classList.remove('now')); p.signs.forEach(s=>{ const e=$('c'+s.k); if(e) e.classList.add('now'); });
+  const press=(a,v)=>{ document.querySelector(`.pad [data-a="${a}"]`).setAttribute('aria-pressed',v?'true':'false'); };
+  press('half',p.mult==='½'); press('ell',!!p.ell); press('square',p.sq&&HAS_SQ(p.b)); press('double',p.mult==='2'); press('line',p.line); press('stroke',p.stroke); press('prime',p.prime); press('mirror',!!p.m);
+  document.querySelector('.pad [data-a="square"]').disabled=!HAS_SQ(p.b); document.querySelector('.pad [data-a="double"]').disabled=!HAS_DBL(p.b);
+  if(G.started&&!G.paused) spawned?soundSigns(p.signs,late==null?.32:late,.6):soundSigns(p.signs);
+  paint(); }
+const tally=()=>{ const on=k=>P.kinds.includes(k[0]); return [[...FOUND].filter(on).length,[...CAN].filter(on).length]; };       // signs found and signs that can be built, of the notations in play
+function paint(){ $('sScore').textContent=G.score; $('sLines').textContent=G.lines; $('sLevel').textContent=G.level; $('sSigns').textContent=tally().join(' / ');
+  SIGNS.forEach(s=>{ const e=$('c'+s.k); if(e) e.classList.toggle('on',FOUND.has(s.k)); });
+  mini($('cNext'),G.queue[0]); mini($('cHold'),G.hold); }
+let toastT=0; function toast(text,cls){ const t=$('toast'); t.textContent=text; t.className='on '+(cls||''); clearTimeout(toastT); toastT=setTimeout(()=>{ t.className=cls||''; },1500); }
+const VOICE={V:'<b class="v">sung</b> for the vocal notation',I:'<b class="i">plucked</b> for the instrumental',A:'<b class="a">piped</b> for Aristides’ diagram'};
+const CARD0={t:$('vTitle').textContent,get x(){ const v=[...P.kinds].map(k=>VOICE[k]); return 'Turn it, mirror it, square it, halve it, break it. When its figure is one of the signs, it sounds: '+(v.length>1?v.slice(0,-1).join(', ')+' and '+v[v.length-1]:v[0])+'. Fill a row to clear it.'; }};
+function veil(){ const v=$('veil'), show=!G.started||G.paused||G.over; v.hidden=!show; if(!show) return;
+  if(!G.started){ $('vTitle').textContent=CARD0.t; $('vText').innerHTML=CARD0.x; $('bGo').textContent='START'; return; }
+  if(G.over){ $('vTitle').textContent='The chart is full.'; $('vText').innerHTML=`Score <b>${G.score}</b>, best ${best}. ${G.lines} row${G.lines===1?'':'s'} cleared, ${G.set} sign${G.set===1?'':'s'} set down; ${tally().join(' of ')} signs found so far.`; $('bGo').textContent='AGAIN'; }
+  else if(G.paused){ $('vTitle').textContent=G.restored?'Where you left off.':'Paused.'; $('vText').textContent=G.restored?'The chart and the score are as they were.':'The letter waits where it is.'; $('bGo').textContent='RESUME'; } }
+
+/* ---------- drawing ---------- */
+const cv=$('board'), cx=cv.getContext('2d'); let CELL=18, INK={};
+function inks(){ const s=getComputedStyle(document.documentElement); ['chart','ink','dim','rule','mute','voc','ins','ari'].forEach(k=>INK[k]=s.getPropertyValue('--'+k).trim()); }
+function fit(){ const play=$('play'), H=play.clientHeight-4, W=play.clientWidth-10-Math.max(112,Math.min(270,play.clientWidth*.3))-4;
+  CELL=Math.max(7,Math.floor(Math.min(H/ROWS,W/COLS))); const d=Math.min(3,window.devicePixelRatio||1);
+  cv.style.width=COLS*CELL+'px'; cv.style.height=ROWS*CELL+'px'; cv.width=COLS*CELL*d; cv.height=ROWS*CELL*d; cx.setTransform(d,0,0,d,0,0); inks(); }
+function block(c,x,y,s,cls,how){                                   // how: 'set' on the chart, 'live' in play, 'ghost'
+  const X=x*s+.5, Y=y*s+.5, w=s-1;
+  if(how==='ghost'){ c.strokeStyle=INK.dim; c.lineWidth=1; c.strokeRect(X+.5,Y+.5,w-1,w-1); return; }
+  const m=cls>8?cls-8:0, hues=[m&1?INK.voc:'',m&2?INK.ins:'',m&4?INK.ari:''].filter(Boolean);
+  if(how==='set'){ if(cls===5){ c.fillStyle=INK.rule; c.fillRect(X,Y,w,w); return; }
+    c.fillStyle=cls===1?INK.mute:INK.ink; c.fillRect(X,Y,w,w);
+    if(hues.length){ const r=Math.max(2,Math.round(s*.2)), o=(w-r)/2, each=r/hues.length; hues.forEach((h,i)=>{ c.fillStyle=h; c.fillRect(X+o+i*each,Y+o,each,r); }); } return; }
+  if(cls===5){ const r=Math.max(2,Math.round(s*.22)); c.fillStyle=INK.mute; c.fillRect(X+(w-r)/2,Y+(w-r)/2,r,r); return; }
+  if(cls===1){ c.fillStyle=INK.chart; c.fillRect(X,Y,w,w); c.strokeStyle=INK.ink; c.lineWidth=2; c.strokeRect(X+1,Y+1,w-2,w-2); return; }
+  c.fillStyle=hues[0]; c.fillRect(X,Y,w,w);                                   // in play: the colour of its notation; two share the square across the corner; Aristides beside others is a square within
+  if((m&3)===3){ c.fillStyle=INK.ins; c.beginPath(); c.moveTo(X+w,Y); c.lineTo(X+w,Y+w); c.lineTo(X,Y+w); c.closePath(); c.fill(); }
+  if((m&4)&&(m&3)){ const r=Math.round(w*.42), o=(w-r)/2; c.fillStyle=INK.ari; c.fillRect(X+o,Y+o,r,r); } }
+const clsOf=p=>{ const m=(p.signs.some(s=>s.s==='V')?1:0)|(p.signs.some(s=>s.s==='I')?2:0)|(p.signs.some(s=>s.s==='A')?4:0); return m?8+m:1; };
+/* the three added lines: thin, drawn over the piece, taking no square */
+function marks(c,p,s){ const X0=p.x*s, Y0=p.y*s, W=p.w*s, H=p.h*s, mx=X0+W/2, my=Y0+H/2;
+  const thin=(x1,y1,x2,y2)=>{ c.lineCap='round'; c.strokeStyle=INK.chart; c.lineWidth=5; c.beginPath(); c.moveTo(x1,y1); c.lineTo(x2,y2); c.stroke(); c.strokeStyle=INK.ink; c.lineWidth=2; c.beginPath(); c.moveTo(x1,y1); c.lineTo(x2,y2); c.stroke(); };
+  if(p.stroke){ const r=(Math.min(W,H)/2+s*.45)*.72; thin(mx-r,my+r,mx+r,my-r); }
+  if(p.prime){ const x=Math.min(X0+W+s*.14,COLS*s-s*.34), y=Math.max(Y0-s*.18,2); thin(x,y+s*.5,x+s*.24,y); }
+  if(p.line){ let [dx,dy]=[[0,1],[1,0],[0,-1],[-1,0]][p.k]; if(p.m) dx=-dx; const ex=mx+dx*W/2, ey=my+dy*H/2; thin(ex+dx*3,ey+dy*3,ex+dx*s*.8,ey+dy*s*.8); } }
+function draw(now){ const s=CELL, c=cx; c.fillStyle=INK.chart; c.fillRect(0,0,COLS*s,ROWS*s);
+  c.fillStyle=INK.rule; for(let y=1;y<ROWS;y++) for(let x=1;x<COLS;x++) c.fillRect(x*s-1,y*s-1,2,2);
+  for(let y=0;y<ROWS;y++) for(let x=0;x<COLS;x++){ const k=G.cls[y*COLS+x]; if(k) block(c,x,y,s,k,'set'); }
+  if(resting){ c.globalAlpha=Math.min(1,resting.left/450); for(let i=0;i<G.pid.length;i++) if(G.pid[i]===resting.id&&G.cls[i]>8) block(c,i%COLS,Math.floor(i/COLS),s,G.cls[i],'live'); c.globalAlpha=1; }
+  if(clearing){ const a=Math.max(0,1-(now-clearing.t0)/170); c.globalAlpha=.25+.75*(1-a); c.fillStyle=INK.chart; clearing.rows.forEach(y=>c.fillRect(0,y*s,COLS*s,s)); c.globalAlpha=1; }
+  const p=G.cur; if(!p) return;
+  let gy=p.y; while(!hits(p.cells,p.x,gy+1)) gy++;
+  if(gy!==p.y) p.cells.forEach(([a,b])=>{ if(gy+b>=0) block(c,p.x+a,gy+b,s,0,'ghost'); });
+  const k=clsOf(p); p.cells.forEach(([a,b])=>{ if(p.y+b>=0) block(c,p.x+a,p.y+b,s,k,'live'); }); p.ctr.forEach(([a,b])=>{ if(p.y+b>=0) block(c,p.x+a,p.y+b,s,5,'live'); });
+  if(p.stroke||p.prime||p.line) marks(c,p,s); }
+function mini(canvas,b){ const c=canvas.getContext('2d'), S=canvas.width; c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,S,S); if(!b) return; const p=derive(BASE(b)), s=Math.floor(S/6.4), ox=Math.round((S-p.w*s)/2), oy=Math.round((S-p.h*s)/2);
+  c.fillStyle=INK.ink; p.cells.forEach(([x,y])=>c.fillRect(ox+x*s+1,oy+y*s+1,s-2,s-2)); }
+
+/* ---------- the clock ---------- */
+function frame(now){ requestAnimationFrame(frame); const dt=Math.min(120,now-last); last=now;
+  if(clearing){ if(now-clearing.t0>170) settle(); }
+  if(resting){ if(G.started&&!G.paused&&!G.over){ resting.left-=dt; if(resting.left<=0&&!clearing){ resting=null; next(0); } } }
+  else if(live()){ const every=soft?45:Math.max(110,950*Math.pow(.87,G.level-1)); acc+=dt;
+    while(acc>=every&&G.cur){ acc-=every; if(fall()){ if(soft) G.score++; } else break; }
+    if(G.cur&&hits(G.cur.cells,G.cur.x,G.cur.y+1)){ groundT+=dt; if(groundT>LOCK_MS) lock(); } else groundT=0;
+    $('sScore').textContent=G.score; }
+  draw(now); }
+
+/* ---------- settings ---------- */
+let waiting='';                                                   // the action whose key is being chosen
+const sheetOpen=()=>!$('help').hidden||!$('set').hidden;
+function openSheet(id){ if(G.started&&!G.over&&!G.paused) ACT.pause(); $(id).hidden=false; if(id==='set') showSettings(); $(id).querySelector('.x').focus(); }
+function showSettings(){
+  const title=(name,gr)=>!gr?name:P.names==='grc'&&!/,/.test(gr)?`<b class="gr" lang="grc">${gr}</b> <i>${name.toLowerCase()}</i>`:`${name} <i lang="grc">${gr}</i>`;
+  const row=([a,name,gr])=>`<div class="row"><span>${title(name,gr)}</span><button data-k="${a}" class="${waiting===a?'wait':''}" aria-label="Key for ${name}">${waiting===a?'press a key':esc(keyName(P.keys[a]))}</button></div>`;
+  const group=(head,list)=>`<section><h4>${head}</h4>${ACTIONS.filter(x=>list.includes(x[0])).map(row).join('')}</section>`;
+  $('keys').innerHTML=group('Changing the letter · left hand',['half','ell','square','double','mirror','line','stroke','prime'])+group('Moving the piece · right hand, hold between the hands',['hold','left','right','down','drop','turn','back','pause']);
+  document.querySelectorAll('#segKinds button').forEach(b=>b.setAttribute('aria-pressed',P.kinds.includes(b.dataset.v)?'true':'false'));
+  document.querySelectorAll('#segBoth button').forEach(b=>{ b.setAttribute('aria-pressed',b.dataset.v===P.both?'true':'false'); b.hidden=b.dataset.v!=='both'&&!P.kinds.includes(b.dataset.v); });
+  $('boxBoth').hidden=P.kinds.length<2; $('boxRow').hidden=!P.kinds.includes('A');
+  [['segRow','row'],['segGenus','genus'],['segConv','conv']].forEach(([id,k])=>document.querySelectorAll('#'+id+' button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===P[k]?'true':'false')));
+  document.querySelectorAll('#segRest button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.v===P.rest?'true':'false'));
+  document.querySelectorAll('#segCols button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.v===P.cols?'true':'false'));
+  document.querySelectorAll('#segRows button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.v===P.rows?'true':'false'));
+  document.querySelectorAll('#segNames button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===P.names?'true':'false'));
+  $('colsNote').textContent=(P.cols!==G.cols||P.rows!==G.rows)?'The chart in play keeps its '+G.cols+' columns and '+G.rows+' rows. The next one will have '+P.cols+' and '+P.rows+'.':'Columns and rows. More columns give the letters room and make a row longer to fill; more rows give more time before the chart is full.';
+  names();
+  document.querySelectorAll('.pad button').forEach(b=>{ const k=b.querySelector('kbd'); if(k) k.textContent=P.keys[b.dataset.a]?keyName(P.keys[b.dataset.a]):''; }); }
+$('keys').addEventListener('click',e=>{ const b=e.target.closest('button[data-k]'); if(!b) return; waiting=waiting===b.dataset.k?'':b.dataset.k; showSettings(); });
+$('segBoth').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; P.both=b.dataset.v; savePrefs(); showSettings(); retune(); });
+function kinds(){ ['V','I','A'].forEach(k=>{ $('row'+k).hidden=!P.kinds.includes(k); }); }       // the strip shows the notations in play
+$('segKinds').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; const k=b.dataset.v, next=['V','I','A'].filter(x=>x===k?!P.kinds.includes(x):P.kinds.includes(x)).join(''); if(!next) return;
+  P.kinds=next; if(P.both!=='both'&&!next.includes(P.both)) P.both='both'; savePrefs(); kinds(); fit(); showSettings(); retune(); paint(); if(!G.started) veil(); });
+function retune(){ if(G&&G.cur){ G.cur.signs=signsFor(G.cur); announce(false); } }
+[['segRow','row'],['segGenus','genus'],['segConv','conv']].forEach(([id,k])=>$(id).addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; P[k]=b.dataset.v; savePrefs(); showSettings(); retune(); }));
+$('segRest').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; P.rest=+b.dataset.v; savePrefs(); showSettings(); });
+function resize(){ savePrefs(); if((P.cols!==G.cols||P.rows!==G.rows)&&(!G.started||G.over||G.nextPid===1)){ const was=G.started&&!G.over; clearing=null; resting=null; G=fresh(); G.started=was; G.paused=was; fit(); next(); veil(); } showSettings(); }      // at once if nothing has been set down yet; otherwise from the next chart
+$('segCols').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; P.cols=+b.dataset.v; resize(); });
+$('segRows').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; P.rows=+b.dataset.v; resize(); });
+$('segNames').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; P.names=b.dataset.v; savePrefs(); showSettings(); });
+$('bKeysReset').addEventListener('click',()=>{ P.keys={...KEYS0}; waiting=''; savePrefs(); showSettings(); });
+
+function names(){ const g=P.names==='grc'; document.querySelectorAll('.pad .l').forEach(l=>{ const t=g?l.dataset.gr:l.dataset.en; l.textContent=t; l.classList.toggle('gr',g); l.hidden=!t; if(g&&t) l.lang='grc'; else l.removeAttribute('lang'); }); }
+
+/* ---------- hands ---------- */
+function act(a){ ac(); if(ACT[a]) ACT[a](); }
+document.querySelectorAll('.pad button').forEach(b=>{ let t=0, r=0; const a=b.dataset.a, stop=()=>{ clearTimeout(t); clearInterval(r); if(a==='down') soft=false; };
+  b.addEventListener('mousedown',e=>e.preventDefault());
+  b.addEventListener('pointerdown',e=>{ e.preventDefault(); act(a); if(b.dataset.rep){ if(a==='down') soft=true; else t=setTimeout(()=>{ r=setInterval(()=>act(a),55); },190); } });
+  ['pointerup','pointerleave','pointercancel'].forEach(n=>b.addEventListener(n,stop));
+  b.addEventListener('click',e=>{ if(e.detail===0) act(a); }); });                      // keyboard and switch access: a click with no pointer
+const actOf=code=>{ for(const [a] of ACTIONS) if(P.keys[a]===code) return a; return ''; };
+addEventListener('keydown',e=>{ if(e.metaKey||e.altKey) return;
+  if(waiting){ e.preventDefault(); if(e.code!=='Escape'){ for(const [a] of ACTIONS) if(P.keys[a]===e.code) P.keys[a]=''; P.keys[waiting]=e.code; savePrefs(); } waiting=''; showSettings(); return; }
+  if(sheetOpen()){ if(e.code==='Escape'){ $('help').hidden=true; $('set').hidden=true; } return; }
+  if(e.code==='Escape'){ e.preventDefault(); ACT.pause(); return; }
+  if(e.ctrlKey&&!/^Control/.test(e.code)) return;
+  const a=actOf(e.code); if(!a) return;
+  const on=e.target.closest&&e.target.closest('button'); if(on&&on.closest('.pad')) on.blur(); else if(on&&(e.code==='Space'||e.code==='Enter')) return;      // on a pad key the game takes the key; elsewhere Space presses the button
+  e.preventDefault();
+  if(a==='down'){ soft=true; if(!e.repeat) act(a); return; } if(e.repeat&&a!=='left'&&a!=='right') return; act(a); });
+addEventListener('keyup',e=>{ if(actOf(e.code)==='down') soft=false; });
+cv.addEventListener('pointerdown',e=>{ if(!live()) return; ac(); dragging={x:e.clientX,y:e.clientY,t:performance.now(),moved:false}; cv.setPointerCapture(e.pointerId); });
+cv.addEventListener('pointermove',e=>{ if(!dragging||!live()) return; const step=Math.max(14,CELL*.9), dx=e.clientX-dragging.x; if(Math.abs(dx)>=step){ const n=Math.trunc(dx/step); for(let i=0;i<Math.abs(n);i++) shift(Math.sign(n)); dragging.x+=n*step; dragging.moved=true; } });
+cv.addEventListener('pointerup',e=>{ if(!dragging) return; const d=dragging; dragging=null; if(!d.moved&&performance.now()-d.t<280&&Math.abs(e.clientY-d.y)<10) act('turn'); });
+cv.addEventListener('pointercancel',()=>{ dragging=null; });
+$('bGo').addEventListener('click',()=>{ ac(); if(G.over) return again(); const first=!G.started; G.started=true; G.paused=false; G.restored=false; veil(); if(first||G.cur) soundSigns(G.cur?G.cur.signs:[]); });
+$('bGoSet').addEventListener('click',()=>openSheet('set'));
+$('bPause').addEventListener('click',e=>{ e.currentTarget.blur(); ACT.pause(); });
+$('bSound').addEventListener('click',e=>{ e.currentTarget.blur(); soundOn=!soundOn; e.currentTarget.setAttribute('aria-pressed',soundOn?'true':'false'); if(soundOn) ac(); });
+$('bSet').addEventListener('click',()=>openSheet('set'));
+$('bHelp').addEventListener('click',()=>openSheet('help'));
+$('bClose').addEventListener('click',()=>{ $('help').hidden=true; });
+$('bSetClose').addEventListener('click',()=>{ waiting=''; $('set').hidden=true; });
+document.addEventListener('visibilitychange',()=>{ if(document.hidden&&G.started&&!G.over&&!G.paused) ACT.pause(); });
+addEventListener('resize',()=>{ fit(); paint(); });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{ inks(); paint(); });
+new MutationObserver(()=>{ inks(); paint(); }).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+
+/* ---------- start, and carrying a game across a new version of the page ---------- */
+$('sa').innerHTML=SIGNS.filter(s=>s.s==='A').map(s=>`<i id="c${s.k}" class="${CAN.has(s.k)?'':'no'}"></i>`).join('');
+['V','I'].forEach(k=>{ $(k==='V'?'sv':'si').innerHTML=Array.from({length:70},(_,n)=>{ const key=k+String(n+1).padStart(2,'0'); return `<i id="c${key}" class="${CAN.has(key)?'':'no'}"></i>`; }).join(''); });
+const hot=window.claude&&window.claude.hot;
+if(hot&&hot.snapshot) hot.snapshot(()=>G?{v:4,cols:G.cols,rows:G.rows,cls:G.cls,pid:G.pid,notes:G.notes,nextPid:G.nextPid,score:G.score,lines:G.lines,level:G.level,bag:G.bag,queue:G.queue,hold:G.hold,canHold:G.canHold,set:G.set,over:G.over,started:G.started,cur:G.cur?{...stateOf(G.cur),x:G.cur.x,y:G.cur.y}:null}:{});
+function start(d){ G=fresh(); const ok=d&&d.v===4&&COLS_OK.includes(d.cols)&&ROWS_OK.includes(d.rows)&&Array.isArray(d.cls)&&d.cls.length===d.rows*d.cols&&d.started&&!d.over;        // a game from an earlier version, with other letters, starts afresh
+  if(ok){ COLS=d.cols; ROWS=d.rows; Object.assign(G,{cols:d.cols,rows:d.rows,cls:d.cls,pid:d.pid,notes:d.notes||{},nextPid:d.nextPid||1,score:d.score|0,lines:d.lines|0,level:d.level||1,bag:d.bag||[],queue:d.queue||[],hold:d.hold||null,canHold:d.canHold!==false,set:d.set|0,started:true,paused:true,restored:true}); }
+  kinds(); fit();
+  if(ok&&d.cur&&LETTERS.includes(d.cur.b)){ const p=derive({...BASE(d.cur.b),...d.cur}); G.cur=p; while(G.queue.length<2) G.queue.push(draw1()); announce(true); } else next();
+  showSettings(); veil(); paint(); requestAnimationFrame(t=>{ last=t; frame(t); }); }
+if(document.fonts&&document.fonts.ready) document.fonts.ready.then(()=>{ fit(); });
+if(hot&&hot.ready) hot.ready(start); else start((hot&&hot.data)||{});
+window.__tetragonon={state:()=>G,act,prefs:P,voices:{lyre,choir,aulos,room,hz},give:b=>{ if(G&&!G.over){ resting=null; place(b); } },resting:()=>resting,retune,heard};          // for looking at a letter by hand: __tetragonon.give('ε')
+})();
+</script>
+</body>
+</html>
